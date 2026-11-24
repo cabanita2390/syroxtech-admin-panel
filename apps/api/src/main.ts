@@ -1,0 +1,22 @@
+import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module.js';
+import { API_PREFIX, configureApp, setupSwagger } from './app.setup.js';
+import type { Env } from './config/env.js';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  configureApp(app);
+  setupSwagger(app);
+
+  const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });
+  await app.listen(port);
+
+  const logger = new Logger('Bootstrap');
+  logger.log(`API en http://localhost:${port}/${API_PREFIX}`);
+  logger.log(`Swagger en http://localhost:${port}/docs`);
+}
+
+void bootstrap();

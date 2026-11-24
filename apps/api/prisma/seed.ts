@@ -214,7 +214,7 @@ async function seedSales() {
     where: { status: ProductStatus.ACTIVE },
     orderBy: { name: 'asc' },
   });
-  const pick = (index: number) => products[index % products.length]!;
+  const pick = (index: number) => products[index % products.length];
 
   const sales: Array<{
     customer: number;
@@ -313,7 +313,7 @@ async function seedSales() {
 
     await prisma.sale.create({
       data: {
-        customerId: customers[sale.customer]!.id,
+        customerId: customers[sale.customer].id,
         status: sale.status,
         paymentMethod: sale.paymentMethod,
         paymentStatus: sale.paymentStatus,
