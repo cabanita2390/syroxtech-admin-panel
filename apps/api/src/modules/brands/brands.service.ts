@@ -7,6 +7,8 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { BrandDto, CreateBrandDto, UpdateBrandDto } from './dto/brand.dto.js';
 
+const DUPLICATE_NAME = 'Ya existe una marca con ese nombre';
+
 const include = { _count: { select: { products: true } } } satisfies Prisma.BrandInclude;
 type BrandRow = Prisma.BrandGetPayload<{ include: typeof include }>;
 
@@ -50,12 +52,14 @@ export class BrandsService {
   }
 
   async create(dto: CreateBrandDto): Promise<BrandDto> {
-    return this.withUniqueName(() => this.prisma.brand.create({ data: dto, include }));
+    return this.withUniqueName(dto.name, null, () =>
+      this.prisma.brand.create({ data: dto, include }),
+    );
   }
 
   async update(id: string, dto: UpdateBrandDto): Promise<BrandDto> {
     await this.findOne(id);
-    return this.withUniqueName(() =>
+    return this.withUniqueName(dto.name, id, () =>
       this.prisma.brand.update({ where: { id }, data: dto, include }),
     );
   }
@@ -70,13 +74,30 @@ export class BrandsService {
     await this.prisma.brand.delete({ where: { id } });
   }
 
-  /** Traduce la violación de unicidad del nombre a un 409 con mensaje claro. */
-  private async withUniqueName(write: () => Promise<BrandRow>): Promise<BrandDto> {
+  /**
+   * El nombre es único sin distinguir mayúsculas ("Nike" y "nike" son la misma marca).
+   * El índice único de la BD sigue cubriendo la carrera entre dos escrituras simultáneas.
+   */
+  private async withUniqueName(
+    name: string | undefined,
+    excludeId: string | null,
+    write: () => Promise<BrandRow>,
+  ): Promise<BrandDto> {
+    if (name !== undefined) {
+      const duplicate = await this.prisma.brand.findFirst({
+        where: {
+          name: { equals: name, mode: 'insensitive' },
+          ...(excludeId ? { id: { not: excludeId } } : {}),
+        },
+        select: { id: true },
+      });
+      if (duplicate) throw new ConflictException(DUPLICATE_NAME);
+    }
     try {
       return toDto(await write());
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException('Ya existe una marca con ese nombre');
+        throw new ConflictException(DUPLICATE_NAME);
       }
       throw error;
     }

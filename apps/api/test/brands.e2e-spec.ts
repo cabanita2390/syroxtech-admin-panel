@@ -23,6 +23,14 @@ describe('Brands (e2e)', () => {
     });
   });
 
+  it('compara el nombre sin distinguir mayúsculas', async () => {
+    const reebok = await ctx.api.post('/brands', { name: 'Reebok' }).expect(201);
+    await ctx.api.post('/brands', { name: 'REEBOK' }).expect(409);
+    // Cambiar solo las mayúsculas de la propia marca sí está permitido.
+    await ctx.api.patch(`/brands/${reebok.body.id}`, { name: 'reebok' }).expect(200);
+    await ctx.api.delete(`/brands/${reebok.body.id}`).expect(204);
+  });
+
   it('rechaza con 409 renombrar a un nombre que ya existe', async () => {
     const nike = await ctx.api.post('/brands', { name: 'Nike' }).expect(201);
     await ctx.api.patch(`/brands/${nike.body.id}`, { name: 'Adidas' }).expect(409);
