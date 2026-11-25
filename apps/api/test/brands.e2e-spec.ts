@@ -1,0 +1,46 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestContext, type TestContext } from './utils.js';
+
+describe('Brands (e2e)', () => {
+  let ctx: TestContext;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  afterAll(async () => {
+    await ctx.app.close();
+  });
+
+  it('crea una marca y rechaza un nombre duplicado con 409', async () => {
+    const created = await ctx.api.post('/brands', { name: 'Adidas' }).expect(201);
+    expect(created.body).toMatchObject({ name: 'Adidas', productsCount: 0 });
+
+    const duplicate = await ctx.api.post('/brands', { name: ' Adidas ' }).expect(409);
+    expect(duplicate.body).toMatchObject({
+      statusCode: 409,
+      message: 'Ya existe una marca con ese nombre',
+    });
+  });
+
+  it('rechaza con 409 renombrar a un nombre que ya existe', async () => {
+    const nike = await ctx.api.post('/brands', { name: 'Nike' }).expect(201);
+    await ctx.api.patch(`/brands/${nike.body.id}`, { name: 'Adidas' }).expect(409);
+  });
+
+  it('bloquea con 409 eliminar una marca con productos', async () => {
+    const brand = await ctx.api.post('/brands', { name: 'Puma' }).expect(201);
+    await ctx.prisma.product.create({
+      data: { name: 'P', gender: 'MEN', price: 1, brandId: brand.body.id },
+    });
+
+    const res = await ctx.api.delete(`/brands/${brand.body.id}`).expect(409);
+    expect(res.body.message).toMatch(/tiene 1 producto/);
+  });
+
+  it('ordena por cantidad de productos', async () => {
+    const res = await ctx.api.get('/brands?sortBy=productsCount&sortOrder=desc').expect(200);
+    expect(res.body.data[0]).toMatchObject({ name: 'Puma', productsCount: 1 });
+    expect(res.body.meta.total).toBe(3);
+  });
+});
