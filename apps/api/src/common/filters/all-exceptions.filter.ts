@@ -8,13 +8,14 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Prisma } from '../../generated/prisma/client.js';
+import type { FieldError } from '../validation.js';
 
 /** Cuerpo uniforme de error de la API. */
 export interface ErrorBody {
   statusCode: number;
   error: string;
   message: string;
-  details?: string[];
+  details?: FieldError[];
   path: string;
   timestamp: string;
 }
@@ -22,7 +23,7 @@ export interface ErrorBody {
 interface Mapped {
   status: number;
   message: string;
-  details?: string[];
+  details?: FieldError[];
 }
 
 @Catch()
@@ -74,12 +75,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const res = exception.getResponse();
     if (typeof res === 'string') return { status, message: res };
 
-    const raw = (res as { message?: unknown }).message;
-    if (Array.isArray(raw)) {
-      // Errores del ValidationPipe: lista de mensajes por campo.
-      return { status, message: 'Datos inválidos', details: raw.map(String) };
+    const { message, details } = res as { message?: unknown; details?: FieldError[] };
+    if (Array.isArray(message)) {
+      // ParseXPipe u otros pipes de Nest devuelven una lista de mensajes sin campo.
+      return { status, message: message.map(String).join('. ') };
     }
-    return { status, message: typeof raw === 'string' ? raw : exception.message };
+    return {
+      status,
+      message: typeof message === 'string' ? message : exception.message,
+      ...(Array.isArray(details) ? { details } : {}),
+    };
   }
 
   private fromPrisma(error: Prisma.PrismaClientKnownRequestError): Mapped {

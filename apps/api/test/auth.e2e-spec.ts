@@ -68,8 +68,8 @@ describe('Auth (e2e)', () => {
       .expect(400);
     expect(res.body.details).toEqual(
       expect.arrayContaining([
-        'El correo electrónico no es válido',
-        'La contraseña es obligatoria',
+        { field: 'email', message: 'El correo electrónico no es válido' },
+        { field: 'password', message: 'La contraseña es obligatoria' },
       ]),
     );
   });

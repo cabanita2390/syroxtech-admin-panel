@@ -59,7 +59,10 @@ describe('Categories (e2e)', () => {
       const res = await ctx.api.post('/categories', { name: '', foo: 1 }).expect(400);
       expect(res.body.message).toBe('Datos inválidos');
       expect(res.body.details).toEqual(
-        expect.arrayContaining(['El nombre es obligatorio', 'property foo should not exist']),
+        expect.arrayContaining([
+          { field: 'name', message: 'El nombre es obligatorio' },
+          { field: 'foo', message: 'property foo should not exist' },
+        ]),
       );
     });
 

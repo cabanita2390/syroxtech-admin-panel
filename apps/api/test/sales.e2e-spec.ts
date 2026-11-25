@@ -138,11 +138,27 @@ describe('Sales (e2e)', () => {
       .expect(400);
     expect(res.body.details).toEqual(
       expect.arrayContaining([
-        'customer.El email del cliente no es válido',
-        'La venta debe tener al menos un producto',
-        'Método de pago inválido',
+        { field: 'customer.email', message: 'El email del cliente no es válido' },
+        { field: 'items', message: 'La venta debe tener al menos un producto' },
+        { field: 'paymentMethod', message: 'Método de pago inválido' },
       ]),
     );
+  });
+
+  it('reporta errores de ítems anidados con su ruta', async () => {
+    const res = await ctx.api
+      .post('/sales', {
+        customer: { name: 'X', email: 'x@example.com' },
+        paymentMethod: 'CARD',
+        items: [
+          { productId: shoes.id, quantity: 1 },
+          { productId: shoes.id, quantity: 0 },
+        ],
+      })
+      .expect(400);
+    expect(res.body.details).toEqual([
+      { field: 'items.1.quantity', message: 'La cantidad mínima es 1' },
+    ]);
   });
 
   it('lista las ventas más recientes primero y busca por cliente', async () => {
