@@ -8,3 +8,5 @@ package-lock.json
 BUZON.md
 CLAUDE.md
 docs
+.next
+next-env.d.ts

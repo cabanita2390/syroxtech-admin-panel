@@ -1,6 +1,9 @@
 // @ts-check
+import path from 'node:path';
 import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import nextPlugin from '@next/eslint-plugin-next';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -13,6 +16,7 @@ export default tseslint.config(
       '**/coverage/**',
       'apps/api/src/generated/**',
       'apps/api/prisma/migrations/**',
+      'apps/web/next-env.d.ts',
     ],
   },
   eslint.configs.recommended,
@@ -28,6 +32,17 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    ...reactHooks.configs.flat.recommended,
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    plugins: { '@next/next': nextPlugin },
+    rules: { ...nextPlugin.configs['core-web-vitals'].rules },
+    settings: { next: { rootDir: path.join(import.meta.dirname, 'apps/web') } },
   },
   {
     // supertest tipa res.body como any: en los tests se valida con expect, no con tipos.

@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev:api": "npm run start:dev -w @admin/api",
+    "dev:web": "npm run dev -w @admin/web",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -30,6 +31,8 @@
     "typescript-eslint": "8.74.0"
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
   }
 }
