@@ -1,0 +1,32 @@
+import { appConfig } from '@/config/app';
+
+/**
+ * Formateo centralizado con la configuración de marca blanca (locale y moneda).
+ * Ningún componente debe formatear montos o fechas por su cuenta.
+ */
+const money = new Intl.NumberFormat(appConfig.locale, {
+  style: 'currency',
+  currency: appConfig.currency,
+});
+
+const shortDate = new Intl.DateTimeFormat(appConfig.locale, {
+  day: '2-digit',
+  month: 'short',
+  year: '2-digit',
+});
+
+const dateTime = new Intl.DateTimeFormat(appConfig.locale, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+export const formatMoney = (amount: number) => money.format(amount);
+export const formatShortDate = (value: string | Date) => shortDate.format(new Date(value));
+export const formatDateTime = (value: string | Date) => dateTime.format(new Date(value));
+
+/** Iniciales para avatares: "Laura Martínez" → "LM". */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
+  return letters.map((part) => part.charAt(0).toUpperCase()).join('') || '?';
+}
