@@ -15,21 +15,75 @@ Monorepo con una API REST (NestJS + Prisma + PostgreSQL) y un panel web (Next.js
 npm install
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env      # cambia JWT_SECRET
+cp apps/web/.env.example apps/web/.env.local
 
 npm run db:up                               # PostgreSQL en Docker
 npm run prisma:deploy -w @admin/api         # aplica las migraciones
 npm run prisma:seed -w @admin/api           # usuario admin + datos de demo
 npm run dev:api                             # http://localhost:3001/api
+npm run dev:web                             # http://localhost:3000 (en otra terminal)
 ```
 
 - Swagger: http://localhost:3001/docs (usa `POST /api/auth/login` y pega el token en **Authorize**).
 - Usuario del seed: `admin@admin.com` / `Admin123!` (configurable con `SEED_ADMIN_*`).
+- Panel: http://localhost:3000 (redirige a `/login` y, tras entrar, a Ventas).
 - Si el puerto 5432 está ocupado, cambia `POSTGRES_PORT` en `.env` y el puerto de `DATABASE_URL` en `apps/api/.env`.
+
+## Panel web (`apps/web`)
+
+![Ventas](docs/screenshots/ventas.png)
+
+| Login                                | Generar venta                                        | Crear producto                                        |
+| ------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------- |
+| ![Login](docs/screenshots/login.png) | ![Generar venta](docs/screenshots/generar-venta.png) | ![Crear producto](docs/screenshots/producto-form.png) |
+
+### Variables de entorno (`apps/web/.env.example`)
+
+| Variable               | Uso                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `API_URL`              | URL del API. Solo la usa el servidor de Next (BFF); el navegador nunca habla directo con el API |
+| `NEXT_PUBLIC_APP_NAME` | Nombre de la tienda (marca blanca): login, menú y título                                        |
+| `NEXT_PUBLIC_LOCALE`   | Locale para fechas y montos (`en-US` por defecto)                                               |
+| `NEXT_PUBLIC_CURRENCY` | Moneda ISO 4217 para `Intl.NumberFormat` (`USD` por defecto)                                    |
+
+Se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
+
+### Autenticación
+
+- El login lo atiende un route handler de Next (`/api/auth/login`): llama al API y guarda el JWT en una **cookie httpOnly** (`SameSite=Lax`, `Secure` en producción). Con "Mantener sesión iniciada" la cookie dura lo que el token; si no, es de sesión.
+- El navegador llama a `/api/proxy/*`, un BFF que agrega `Authorization: Bearer` desde la cookie. El token nunca es accesible desde JavaScript.
+- `src/proxy.ts` (el middleware de Next 16) redirige a `/login` si no hay cookie; el layout del panel valida la sesión de verdad con `GET /auth/me`. Ante un 401 se borra la cookie y se vuelve al login.
+
+### Estructura
+
+```
+src/
+  app/                    rutas (App Router): login, (panel)/…, api/auth, api/proxy
+  config/                 marca blanca, menú lateral (navigation.ts) y config de servidor
+  lib/api/                cliente tipado, errores y createResource (hooks de TanStack Query)
+  components/
+    data-table/           DataTable, RowActions, StatusBadge y celdas
+    form/                 Form + campos (Text, Textarea, Number, Money, Select, Combobox, Checkbox, FieldArray)
+    dialogs/              FormDialog y ConfirmDialog
+    resource/             ResourceCrudPage: tabla + modal + confirmación a partir de configuración
+    layout/               AppShell, sidebar, breadcrumbs, menú de usuario, PageHeader
+    ui/                   componentes de shadcn/ui
+  features/<recurso>/     api.ts (tipos + hooks), schema.ts (Zod), columns.tsx y formularios
+```
+
+### Agregar un CRUD nuevo
+
+1. `features/<recurso>/api.ts`: tipos y `createResource({ key, path, label })`.
+2. `schema.ts` (Zod), `columns.tsx` y los campos del formulario.
+3. Una página que renderice `ResourceCrudPage` con esa configuración (ver `features/brands/brands-page.tsx`).
+4. Una entrada en `src/config/navigation.ts` para que aparezca en el menú.
 
 ## Scripts (desde la raíz)
 
 | Script                 | Qué hace                               |
 | ---------------------- | -------------------------------------- |
+| `npm run dev:api`      | API en modo watch (puerto 3001)        |
+| `npm run dev:web`      | Panel web en modo dev (puerto 3000)    |
 | `npm run lint`         | ESLint en todos los workspaces         |
 | `npm run typecheck`    | `tsc --noEmit` en todos los workspaces |
 | `npm run format:check` | Prettier en modo verificación          |
@@ -47,4 +101,4 @@ npm test           # o: npm test -w @admin/api
 
 - Corren contra una **base aislada**: `TEST_DATABASE_URL` o, si no existe, la base de `DATABASE_URL` con el sufijo `_test` (por ejemplo `admin_panel_test`). Se crea sola si no existe y se le aplican las migraciones.
 - Por seguridad, el nombre de la base de pruebas **debe terminar en `_test`**: cada suite la vacía (`TRUNCATE`) y crea su propio usuario. La base de desarrollo nunca se toca.
-- Cobertura: auth (401, login correcto e incorrecto, validación), CRUD de categorías con las reglas de jerarquía (ciclos → 400, eliminar con hijas o productos → 409), marcas duplicadas → 409, paginación, orden y búsqueda (`meta`, `sortBy` inválido → 400) y generar venta (total calculado en el servidor, ítems repetidos unidos, precio congelado, upsert del cliente por email, producto inactivo → 400 sin efectos parciales).
+- Cobertura: auth (401, login correcto e incorrecto, validación), CRUD de categorías con las reglas de jerarquía (ciclos → 400, eliminar con hijas o productos → 409), marcas duplicadas → 409 (sin distinguir mayúsculas), paginación, orden y búsqueda (`meta`, `sortBy` inválido → 400) y generar venta (total calculado en el servidor, ítems repetidos unidos, precio congelado, upsert del cliente por email, producto inactivo → 400 sin efectos parciales).
