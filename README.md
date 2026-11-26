@@ -1,17 +1,50 @@
 # Admin panel genérico para e-commerce
 
-Monorepo con una API REST (NestJS + Prisma + PostgreSQL) y un panel web (Next.js + Tailwind + shadcn/ui) para administrar categorías, marcas, productos y ventas.
+Panel de administración **reutilizable para cualquier e-commerce**: categorías, marcas, productos y ventas, con login, dashboard de inicio y marca blanca configurable. Monorepo con una API REST (NestJS + Prisma + PostgreSQL) y un panel web (Next.js + Tailwind + shadcn/ui).
 
-> Documento en construcción: las decisiones técnicas completas se agregan al cierre.
+La idea central: **agregar un CRUD nuevo es declarar configuración, no copiar pantallas**. Tablas, formularios y modales son componentes genéricos que cada recurso configura (Marcas es el ejemplo: su CRUD completo es una sola declaración).
 
-## Requisitos
+**Demo:** _(link pendiente: se publica en Vercel + Render + Neon, ver [docs/DEPLOY.md](docs/DEPLOY.md))_ · Usuario `admin@admin.com` / `Admin123!`
 
-- Node.js 22.12 o superior (recomendado 24 LTS, ver `.nvmrc`)
-- Docker con Docker Compose
+![Inicio](docs/screenshots/inicio.png)
 
-## Puesta en marcha
+| Ventas                                 | Detalle de venta                                        | Generar venta                                        |
+| -------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
+| ![Ventas](docs/screenshots/ventas.png) | ![Detalle de venta](docs/screenshots/venta-detalle.png) | ![Generar venta](docs/screenshots/generar-venta.png) |
+
+| Categorías                                     | Productos                                    | Crear producto                                        |
+| ---------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
+| ![Categorías](docs/screenshots/categorias.png) | ![Productos](docs/screenshots/productos.png) | ![Crear producto](docs/screenshots/producto-form.png) |
+
+| Modo oscuro                                          | Categorías (oscuro)                                          | Login                                |
+| ---------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------ |
+| ![Inicio oscuro](docs/screenshots/inicio-oscuro.png) | ![Categorías oscuro](docs/screenshots/categorias-oscuro.png) | ![Login](docs/screenshots/login.png) |
+
+## Qué incluye
+
+- **Login** con JWT en cookie httpOnly y rutas protegidas.
+- **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales; ventas recientes (con enlace a su detalle) y productos más vendidos.
+- **Categorías** (jerárquicas, con padre y posición), **Marcas** y **Productos**: CRUD completo. Eliminar algo en uso se bloquea con un mensaje claro (409).
+- **Ventas**: listado real y **"Generar Venta"** con varios ítems. El total lo calcula el servidor y el precio queda congelado en cada ítem. Incluye un detalle de solo lectura.
+- En todas las tablas: búsqueda, orden y paginación **del lado del servidor**, con el estado en la URL.
+- Marca blanca (nombre, locale y moneda por variables de entorno), modo oscuro, sidebar que se expande al pasar el mouse y aviso de cookies con página `/privacidad`.
+- Docker Compose completo, Swagger, tests e2e del API (Vitest + Supertest) y del panel (Playwright), y CI en GitHub Actions.
+
+## Stack
+
+| Capa    | Tecnología                                                                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime | Node.js 24 LTS · TypeScript 6.0 · npm workspaces                                                                                                    |
+| API     | NestJS 12.6 · Prisma 7.10 (driver adapter `pg`) · PostgreSQL 18 · class-validator · Swagger · JWT + bcrypt                                          |
+| Web     | Next.js 16.4 (App Router) · React 19.3 · Tailwind CSS 4.3 · shadcn/ui (Radix) · TanStack Query 5 · react-hook-form 7 + Zod 4 · next-themes · sonner |
+| Tests   | Vitest 5 + Supertest (API) · Playwright 1.65 (panel)                                                                                                |
+| Infra   | Docker (multi-stage) · Docker Compose · GitHub Actions · Vercel + Render + Neon (demo)                                                              |
+
+## Cómo ejecutarlo
 
 ### Con Docker Compose (un comando)
+
+Requisito: Docker con Docker Compose.
 
 ```bash
 docker compose up --build
@@ -19,13 +52,21 @@ docker compose up --build
 
 - Panel: http://localhost:3000 · API: http://localhost:3001/api · Swagger: http://localhost:3001/docs
 - Usuario: `admin@admin.com` / `Admin123!`
-- Levanta `db` (PostgreSQL 18), `migrate` (tarea de un solo uso: aplica las migraciones y, si la base está vacía, carga los datos de ejemplo), `api` y `web`. Cada servicio espera al anterior con healthchecks: `api` arranca cuando `migrate` termina bien y `web` cuando `api` está sano.
-- No hace falta ningún `.env`: todo tiene valor por defecto. Para cambiar puertos, credenciales o la marca blanca, copia `.env.example` a `.env` (las `NEXT_PUBLIC_*` se aplican al construir: `--build`).
-- Volver a levantar no borra datos (`SEED_ON_START` solo siembra una base vacía). Para empezar de cero: `docker compose down -v`.
-- Imágenes multi-stage y con usuario sin privilegios (`node`). La del API no incluye el CLI de Prisma: ese vive solo en la imagen de `migrate`.
-- La cookie de sesión va con `COOKIE_SECURE=false` porque en local se sirve por HTTP. En un despliegue con HTTPS se deja en `true` (es el valor por defecto en producción).
+- Levanta cuatro servicios, y cada uno espera al anterior con healthchecks:
+  - `db`: PostgreSQL 18;
+  - `migrate`: tarea de un solo uso que aplica las migraciones y, si la base está vacía, carga los datos de ejemplo;
+  - `api`: arranca cuando `migrate` termina bien;
+  - `web`: arranca cuando `api` está sano.
+- No hace falta ningún `.env`: todo tiene valor por defecto. Para cambiar puertos, credenciales o la marca blanca, copia `.env.example` a `.env`. Las `NEXT_PUBLIC_*` se aplican al construir, con `--build`.
+- Volver a levantar no borra datos: `SEED_ON_START` solo siembra una base vacía. Para empezar de cero: `docker compose down -v`.
+- Las imágenes son multi-stage y corren con un usuario sin privilegios (`node`):
+  - web: 330 MB (salida standalone de Next);
+  - API: 452 MB (sin el CLI de Prisma, que vive solo en la imagen de `migrate`).
+- La cookie de sesión va con `COOKIE_SECURE=false` porque en local se sirve por HTTP. En producción el valor por defecto es `true`.
 
 ### En local con npm (desarrollo)
+
+Requisitos: Node.js 22.12 o superior (recomendado 24, ver `.nvmrc`) y Docker para PostgreSQL.
 
 ```bash
 npm install
@@ -40,97 +81,258 @@ npm run dev:api                             # http://localhost:3001/api
 npm run dev:web                             # http://localhost:3000 (en otra terminal)
 ```
 
-- Swagger: http://localhost:3001/docs (usa `POST /api/auth/login` y pega el token en **Authorize**).
-- Usuario del seed: `admin@admin.com` / `Admin123!` (configurable con `SEED_ADMIN_*`).
-- Panel: http://localhost:3000 (redirige a `/login` y, tras entrar, al Inicio).
+- Swagger: http://localhost:3001/docs. Usa `POST /api/auth/login` y pega el token en **Authorize**.
 - Si el puerto 5432 está ocupado, cambia `POSTGRES_PORT` en `.env` y el puerto de `DATABASE_URL` en `apps/api/.env`.
 
-## Panel web (`apps/web`)
+### Variables de entorno
 
-![Ventas](docs/screenshots/ventas.png)
+Cada `.env.example` documenta todas las variables que el código lee realmente.
 
-| Login                                | Generar venta                                        | Crear producto                                        |
-| ------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------- |
-| ![Login](docs/screenshots/login.png) | ![Generar venta](docs/screenshots/generar-venta.png) | ![Crear producto](docs/screenshots/producto-form.png) |
+| Archivo                  | Variables principales                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `NEXT_PUBLIC_*`, `COOKIE_SECURE`                                            |
+| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*` |
+| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`           |
 
-### Variables de entorno (`apps/web/.env.example`)
+Las del panel se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
 
-| Variable               | Uso                                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------------- |
-| `API_URL`              | URL del API. Solo la usa el servidor de Next (BFF); el navegador nunca habla directo con el API |
-| `NEXT_PUBLIC_APP_NAME` | Nombre de la tienda (marca blanca): login, menú y título                                        |
-| `NEXT_PUBLIC_LOCALE`   | Locale para fechas y montos (`es-MX` por defecto)                                               |
-| `NEXT_PUBLIC_CURRENCY` | Moneda ISO 4217 para `Intl.NumberFormat` (`MXN` por defecto)                                    |
+## Tests
 
-Se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
+| Comando                                                                         | Qué prueba                                 |
+| ------------------------------------------------------------------------------- | ------------------------------------------ |
+| `npm test`                                                                      | **API e2e** (36 tests, Vitest + Supertest) |
+| `npm run test:e2e`                                                              | **Panel e2e** (13 tests, Playwright)       |
+| `npm run lint` · `npm run typecheck` · `npm run format:check` · `npm run build` | Calidad, también en el CI                  |
 
-### Autenticación
+### API
 
-- El login lo atiende un route handler de Next (`/api/auth/login`): llama al API y guarda el JWT en una **cookie httpOnly** (`SameSite=Lax`, `Secure` en producción). Con "Mantener sesión iniciada" la cookie dura lo que el token; si no, es de sesión.
-- El navegador llama a `/api/proxy/*`, un BFF que agrega `Authorization: Bearer` desde la cookie. El token nunca es accesible desde JavaScript.
-- `src/proxy.ts` (el middleware de Next 16) redirige a `/login` si no hay cookie; el layout del panel valida la sesión de verdad con `GET /auth/me`. Ante un 401 se borra la cookie y se vuelve al login.
+Los tests levantan **la misma app** que `main.ts` (prefijo, pipes y filtro de errores) y le pegan por HTTP.
 
-### Estructura
-
-```
-src/
-  app/                    rutas (App Router): login, (panel)/…, api/auth, api/proxy
-  config/                 marca blanca, menú lateral (navigation.ts) y config de servidor
-  lib/api/                cliente tipado, errores y createResource (hooks de TanStack Query)
-  components/
-    data-table/           DataTable, RowActions, StatusBadge y celdas
-    form/                 Form + campos (Text, Textarea, Number, Money, Select, Combobox, Checkbox, FieldArray)
-    dialogs/              FormDialog y ConfirmDialog
-    resource/             ResourceCrudPage: tabla + modal + confirmación a partir de configuración
-    layout/               AppShell, sidebar, breadcrumbs, menú de usuario, PageHeader
-    ui/                   componentes de shadcn/ui
-  features/<recurso>/     api.ts (tipos + hooks), schema.ts (Zod), columns.tsx y formularios
-```
-
-### Agregar un CRUD nuevo
-
-1. `features/<recurso>/api.ts`: tipos y `createResource({ key, path, label })`.
-2. `schema.ts` (Zod), `columns.tsx` y los campos del formulario.
-3. Una página que renderice `ResourceCrudPage` con esa configuración (ver `features/brands/brands-page.tsx`).
-4. Una entrada en `src/config/navigation.ts` para que aparezca en el menú.
-
-## Scripts (desde la raíz)
-
-| Script                 | Qué hace                               |
-| ---------------------- | -------------------------------------- |
-| `npm run dev:api`      | API en modo watch (puerto 3001)        |
-| `npm run dev:web`      | Panel web en modo dev (puerto 3000)    |
-| `npm run lint`         | ESLint en todos los workspaces         |
-| `npm run typecheck`    | `tsc --noEmit` en todos los workspaces |
-| `npm run format:check` | Prettier en modo verificación          |
-| `npm test`             | Tests de todos los workspaces          |
-| `npm run build`        | Build de producción                    |
-
-## Tests e2e de la API
-
-Los tests levantan la **misma app** que `main.ts` (`configureApp`: prefijo, pipes, filtro de errores) y le pegan por HTTP con Supertest. Usan Vitest con SWC para la metadata de decoradores.
+**Cómo correrlos**
 
 ```bash
-npm run db:up      # el contenedor de PostgreSQL debe estar corriendo
-npm test           # o: npm test -w @admin/api
+npm run db:up && npm test
 ```
 
-- Corren contra una **base aislada**: `TEST_DATABASE_URL` o, si no existe, la base de `DATABASE_URL` con el sufijo `_test` (por ejemplo `admin_panel_test`). Se crea sola si no existe y se le aplican las migraciones.
-- Por seguridad, el nombre de la base de pruebas **debe terminar en `_test`**: cada suite la vacía (`TRUNCATE`) y crea su propio usuario. La base de desarrollo nunca se toca.
-- Cobertura: auth (401, login correcto e incorrecto, validación), CRUD de categorías con las reglas de jerarquía (ciclos → 400, eliminar con hijas o productos → 409), marcas duplicadas → 409 (sin distinguir mayúsculas), paginación, orden y búsqueda (`meta`, `sortBy` inválido → 400) y generar venta (total calculado en el servidor, ítems repetidos unidos, precio congelado, upsert del cliente por email, producto inactivo → 400 sin efectos parciales).
-- Dashboard: métricas del período e históricas (las ventas canceladas no cuentan y los ingresos solo suman ventas pagadas), ventas recientes y top de productos.
+**Base de datos**
 
-## Tests e2e del panel (Playwright)
+- Corren contra una base aislada: `TEST_DATABASE_URL` o, si no existe, `DATABASE_URL` con el sufijo `_test`.
+- El nombre **debe terminar en `_test`**, porque cada suite la vacía.
 
-Prueban los flujos como un usuario real contra el stack de verdad: build de producción de Next, API y PostgreSQL.
+**Cobertura**
+
+- Auth: 401, login correcto e incorrecto, validación.
+- Categorías: reglas de jerarquía (un ciclo → 400; eliminar una categoría con hijas o productos → 409) y orden en árbol.
+- Marcas: duplicadas sin distinguir mayúsculas → 409, también a nivel de base de datos.
+- Paginación, orden y búsqueda.
+- Generar venta:
+  - total calculado en el servidor y precio congelado;
+  - ítems repetidos unidos;
+  - upsert del cliente por email;
+  - producto inactivo → 400, sin efectos parciales.
+- Dashboard: las ventas canceladas no cuentan y los ingresos solo suman ventas pagadas.
+
+### Panel (Playwright)
+
+Prueban los flujos como un usuario real contra el stack de verdad: build de producción, API y PostgreSQL.
+
+**Cómo correrlos**
 
 ```bash
 npm run db:up
-npm run build                                   # API y web
-npx playwright install chromium                 # una vez (o usa tu Chrome: PLAYWRIGHT_CHANNEL=chrome)
+npm run build
+npx playwright install chromium     # una vez (o usa tu Chrome: PLAYWRIGHT_CHANNEL=chrome)
 npm run test:e2e
 ```
 
-- Playwright levanta tres servidores: el API en `:3301`, la web en `:3300` y una segunda web en `:3302` que apunta a un API apagado.
-- La base es propia: `E2E_DATABASE_URL` o, si no existe, la de `apps/api/.env` con el sufijo `_e2e`. Se migra y se siembra de cero en cada corrida. Por seguridad, su nombre **debe terminar en `_e2e`**.
-- Cubren: login, credenciales inválidas y redirecciones (`?next=`); CRUD de categorías con validación y el 409 al eliminar una categoría con hijas; generar una venta y verificar en el detalle el precio congelado y el total del servidor; Inicio; **salir y volver con "Atrás"** (bug 1 de la prueba manual); **API caído** en el login y en el panel, con "Reintentar" (bug 2); y el aviso de cookies con la página `/privacidad`.
+**Qué levanta Playwright**
+
+- el API en `:3301`, sobre una base propia `*_e2e` que se migra y se siembra de cero en cada corrida;
+- la web en `:3300`;
+- una segunda web en `:3302` que apunta a un API apagado.
+
+**Cobertura**
+
+- Login, credenciales inválidas y redirecciones (`?next=`).
+- CRUD de categorías, con validación y el 409.
+- Generar una venta y verificar el detalle.
+- Inicio.
+- **Salir y volver con "Atrás"** (bug 1 de la prueba manual).
+- **API caído** en el login y en el panel (bug 2).
+- Aviso de cookies.
+
+### CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre tres jobs en paralelo en cada push a `main` y en cada pull request:
+
+1. formato, lint, tipos y build;
+2. tests e2e del API, con un servicio de PostgreSQL;
+3. Playwright, que sube el reporte HTML como artefacto.
+
+## Estructura del monorepo
+
+```
+.
+├── apps/
+│   ├── api/                      NestJS + Prisma
+│   │   ├── prisma/               schema, migraciones y seed
+│   │   ├── src/
+│   │   │   ├── common/           filtro de errores, guard JWT, paginación (paginate + ListSpec), DTOs comunes
+│   │   │   ├── config/           validación de variables de entorno
+│   │   │   └── modules/          auth · categories · brands · products · sales · dashboard · health
+│   │   ├── test/                 e2e (Vitest + Supertest)
+│   │   └── Dockerfile            runtime + target "migrator"
+│   └── web/                      Next.js (App Router)
+│       ├── src/
+│       │   ├── app/              rutas: login, privacidad, (panel)/…, api/auth, api/proxy (BFF), api/health
+│       │   ├── components/       data-table · form · dialogs · data-display · resource · feedback · layout · ui
+│       │   ├── config/           marca blanca, menú (navigation.ts), sesión, privacidad, config de servidor
+│       │   ├── features/<recurso>/  api.ts (tipos + hooks), schema.ts (Zod), columns.tsx, formularios
+│       │   ├── hooks/            estado en la URL, mutaciones con toasts, debounce
+│       │   └── lib/              cliente del API, errores, createResource, formato (Intl)
+│       ├── e2e/                  Playwright
+│       └── Dockerfile
+├── docs/                         inventario del Figma, despliegue y capturas
+├── docker-compose.yml            db · migrate · api · web
+└── render.yaml                   Blueprint del API para Render
+```
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  B["Navegador<br/>(React + TanStack Query)"] -- "cookie httpOnly" --> N["Next.js<br/>páginas + BFF (/api/proxy)"]
+  N -- "Authorization: Bearer" --> A["API NestJS<br/>/api · Swagger /docs"]
+  A -- "Prisma (adapter pg)" --> D[("PostgreSQL")]
+```
+
+- El navegador **nunca habla directo con el API** ni ve el token. Llama a `/api/proxy/*` y el BFF de Next agrega `Authorization: Bearer` desde la cookie httpOnly. Por eso no hace falta CORS.
+- `src/proxy.ts` (el middleware de Next 16) redirige a `/login` si no hay cookie. El layout del panel valida la sesión de verdad con `GET /auth/me`, y ante un 401 borra la cookie y vuelve al login.
+- El API es un módulo por recurso, con DTOs validados (`ValidationPipe` global), un filtro de excepciones con formato uniforme (`statusCode`, `message`, `details[]`) y listados con la misma respuesta: `{ data, meta: { total, page, pageSize } }`.
+
+## Componentes reutilizables
+
+| Componente                             | Qué resuelve                                                                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTable`                            | Columnas configurables y búsqueda con debounce. Orden y paginación del servidor ("Mostrando X de Y"). Estados de carga, vacío y error.                                                                        |
+| `useTableState`                        | Página, tamaño, búsqueda y orden guardados en la URL: se pueden compartir, sobreviven a recargas y funcionan con atrás/adelante.                                                                              |
+| `RowActions`, `StatusBadge`, celdas    | Acciones por fila (ver, editar, eliminar) e insignias por enum (`StatusMap`). Celdas de avatar, miniatura, monto y código.                                                                                    |
+| `Form` + campos                        | Text, Textarea, Number, Money, Select, Combobox (búsqueda remota) y Checkbox. `FieldArray` para ítems dinámicos. Todo con react-hook-form y Zod, y los errores del API (`details[]`) se muestran en su campo. |
+| `FormDialog`                           | Un mismo diálogo para crear y editar: solo cambian el título, los valores iniciales y `onSubmit`.                                                                                                             |
+| `ConfirmDialog`                        | Confirmación que muestra el error del API (por ejemplo el 409) sin cerrarse.                                                                                                                                  |
+| `DetailDialog`, `InfoCard`, `StatCard` | Detalle de solo lectura con estados de carga y error, bloques etiqueta/valor y tarjetas de métricas.                                                                                                          |
+| `createResource`                       | Por recurso: endpoints tipados, claves de caché y hooks (`useList`, `useOne`, `useCreate`, `useUpdate`, `useRemove`) con toasts e invalidación de caché.                                                      |
+| `ResourceCrudPage`                     | Tabla, modal de crear/editar y confirmación de borrado, armados a partir de una configuración.                                                                                                                |
+
+### Agregar un CRUD nuevo (ejemplo: Marcas)
+
+**API** (`apps/api/src/modules/brands/`)
+
+1. Modelo en `prisma/schema.prisma` y migración: `npm run prisma:migrate -w @admin/api`.
+2. Módulo con DTOs (class-validator + Swagger), un servicio que lista con `paginate(query, LIST_SPEC, …)` (columnas ordenables y búsqueda) y el controller. Se registra en `app.module.ts`.
+
+**Web**
+
+3. `features/brands/api.ts`: tipos y una línea, `createResource<Brand, BrandInput>({ key: 'brands', path: '/brands', label: 'Marca', feminine: true })`.
+4. `features/brands/brands-page.tsx`: esquema Zod, columnas y campos, pasados a `<ResourceCrudPage … />`. Es todo el CRUD: tabla con búsqueda, orden y paginación, modal de crear y editar, confirmación de borrado y toasts.
+5. `app/(panel)/marcas/page.tsx`, que renderiza la página.
+6. Una entrada en `src/config/navigation.ts`: aparece en el menú y en los breadcrumbs.
+
+## Decisiones técnicas
+
+Cada decisión con su porqué.
+
+**Formato `es-MX` + `MXN` por defecto (configurable).**
+
+- La interfaz está en español y el Figma muestra fechas en español ("18 ago 25") y montos como "$1,299.00". México es uno de los mercados de SyroxTech.
+- Es configurable: cada cliente (AR, PE, CL, CO) pone su locale y su moneda sin tocar código (`NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`).
+- Todos los montos y fechas pasan por un único módulo de formato con `Intl`.
+
+**Categorías en orden jerárquico por defecto.**
+
+- Así lo muestra el Figma: cada padre seguido de sus hijas, lo que facilita leer el árbol.
+- Lo resuelve el servidor con una CTE recursiva, compatible con la paginación y la búsqueda.
+- El orden por columnas sigue disponible.
+
+**Aviso informativo de cookies, sin banner de consentimiento.**
+
+- El panel usa una única cookie _estrictamente necesaria_: la sesión, httpOnly. Para este tipo de cookie, las normas más estrictas (UE) piden informar, no pedir consentimiento.
+- Pedir "Aceptar" algo que no se puede rechazar sería engañoso.
+- Las leyes de datos de la región se basan en la transparencia. Por eso hay una página pública `/privacidad` que explica qué se guarda, cuánto dura y cómo se borra. Su texto es configurable (`config/privacy.ts`) para el texto legal de cada cliente.
+- Si en el futuro se suma analítica o seguimiento, ahí se agrega un consentimiento real.
+- Es una decisión técnica razonada, no asesoría legal.
+
+**Sidebar que se expande al pasar el mouse.**
+
+- Deja más espacio para las tablas sin perder la navegación.
+- Se abre encima del contenido, para que la tabla no salte, con una pequeña demora que evita aperturas accidentales.
+- Funciona con teclado (accesibilidad) y se puede fijar. En móvil sigue usando el botón, porque ahí no existe el hover.
+
+**Docker Compose completo (db, migrate, api y web).**
+
+- Quien evalúe levanta todo con un comando, sin instalar Node ni PostgreSQL.
+- Es reproducible y es la base del despliegue: SyroxTech usa Docker y Coolify.
+- Las migraciones van en una tarea `migrate` separada, así la imagen del API no carga el CLI de Prisma (unos 200 MB menos).
+- El seed solo siembra una base vacía, así que reiniciar nunca borra datos.
+
+**CI en GitHub Actions.**
+
+- Cada push pasa por formato, lint, tipos, build y las dos suites e2e.
+- Demuestra disciplina de equipo: nada roto llega a `main`.
+- Ya dio resultado: detectó un error del seed (ventas "de hoy" con fecha futura cuando corre de madrugada) que en local no aparecía.
+
+**Tests e2e del panel con Playwright.**
+
+- El API ya tenía tests, pero los dos bugs de la prueba manual eran del frontend: volver atrás después del logout, y la caída con el API apagado.
+- Playwright prueba los flujos como un usuario real contra el build de producción y evita que esos errores vuelvan.
+
+**Modo oscuro.**
+
+- El Figma tiene el botón en la topbar.
+- Es barato con shadcn y next-themes (claro, oscuro o sistema, sin parpadeo al cargar) y suma experiencia de usuario.
+
+**Dashboard de Inicio (sin stock).**
+
+- El Figma lo muestra como primera vista.
+- Da valor de negocio inmediato: ventas e ingresos del período, ventas recientes y productos más vendidos.
+- Se omite el bloque de inventario porque el enunciado excluye el stock.
+- Las ventas canceladas no cuentan y los ingresos solo suman ventas pagadas: una venta pendiente todavía no es dinero recibido.
+- Con el dashboard, `/` es el Inicio.
+
+**Detalle de venta (solo lectura).**
+
+- El Figma nunca muestra qué productos tiene una venta. El detalle permite verificar lo que se registró con "Generar Venta": ítems, precio congelado y total calculado en el servidor.
+- Es la versión acotada del modal "Gestionar Orden", sin flujo de estados, que está fuera del alcance.
+- Se abre con `?venta=<id>`, así que se puede enlazar (desde Inicio) y sobrevive a la recarga.
+
+**Demo desplegada.**
+
+- Los evaluadores pueden probar sin instalar nada, y se puede mostrar desde cualquier equipo.
+- Es la prueba de que el proyecto funciona fuera de "mi máquina".
+
+**Hosting de la demo: Vercel (web) + Render (API) + Neon (PostgreSQL), con plan gratuito.**
+
+- Costo cero y despliegue rápido sin administrar servidores. Vercel es el entorno natural de Next.js.
+- Riesgo conocido: Render apaga el API tras 15 minutos sin uso y tarda cerca de un minuto en despertar. Se mitiga así:
+  - el login lo despierta apenas se abre;
+  - el panel muestra "Despertando el servidor…" y se recarga solo cuando responde;
+  - antes de cada demo se abre con anticipación.
+- El plan gratuito de Render no permite pre-deploy, así que las migraciones corren en el build.
+- Con los Dockerfiles y el Compose, migrar a un VPS con Coolify (el stack de SyroxTech) es directo.
+
+**Otras decisiones de base**
+
+- **El token nunca llega al JavaScript del navegador**: vive en una cookie httpOnly y lo agrega el BFF. Así se reduce el impacto de un XSS.
+- **El total de la venta lo calcula el servidor**, en una transacción, con el precio vigente, que queda congelado en `SaleItem.unitPrice`. El total que muestra el formulario es solo informativo.
+- **Búsqueda, orden y paginación en el servidor**, con un formato de respuesta común: escala con miles de registros y el `DataTable` es el mismo para todos los recursos.
+- **Eliminar algo en uso se bloquea con un 409 y un mensaje claro**, sin borrados en cascada.
+- **Unicidad de las marcas sin distinguir mayúsculas**, validada en el servicio y garantizada por un índice único sobre `lower(name)`, que cubre las escrituras simultáneas.
+
+## Mejoras futuras
+
+- **Stock e inventario**: existencias por producto y variante, y el bloque de inventario del dashboard.
+- **Opciones y variantes** (talla, color), SKU y **subida de imágenes** (hoy es una URL).
+- **Gestionar Orden** completo: cambio de estado con historial y auditoría por usuario.
+- **Roles y permisos**, varios usuarios y recuperación de contraseña.
+- **i18n** de la interfaz (los textos ya están centralizados por módulo) y CRUD de clientes.
+- Filtros avanzados, importación por CSV y exportación de reportes.
