@@ -26,9 +26,15 @@ export function Breadcrumbs() {
     <nav aria-label="Ruta de navegación" className="min-w-0">
       <ol className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <li>
-          <Link href={HOME_ROUTE} className="hover:text-foreground">
-            Inicio
-          </Link>
+          {crumbs.length === 0 ? (
+            <span aria-current="page" className="font-medium text-foreground">
+              Inicio
+            </span>
+          ) : (
+            <Link href={HOME_ROUTE} className="hover:text-foreground">
+              Inicio
+            </Link>
+          )}
         </li>
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;

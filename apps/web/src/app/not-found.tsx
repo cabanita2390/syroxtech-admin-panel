@@ -17,7 +17,7 @@ export default function NotFound() {
         <p className="text-sm text-muted-foreground">La dirección no existe o fue movida.</p>
       </div>
       <Button asChild>
-        <Link href={HOME_ROUTE}>Ir a Ventas</Link>
+        <Link href={HOME_ROUTE}>Ir al Inicio</Link>
       </Button>
     </main>
   );

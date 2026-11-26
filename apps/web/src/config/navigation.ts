@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Package, Shapes, ShoppingCart, Tag } from 'lucide-react';
+import { LayoutDashboard, Package, Shapes, ShoppingCart, Tag } from 'lucide-react';
 import type { Route } from 'next';
 
 export interface NavItem {
@@ -13,6 +13,7 @@ export interface NavItem {
  * (y en los breadcrumbs) al agregar su entrada aquí.
  */
 export const navigation: NavItem[] = [
+  { title: 'Inicio', href: '/', icon: LayoutDashboard },
   { title: 'Ventas', href: '/ventas', icon: ShoppingCart },
   { title: 'Categorías', href: '/categorias', icon: Shapes },
   { title: 'Marcas', href: '/marcas', icon: Tag },
@@ -25,4 +26,4 @@ export const segmentLabels: Record<string, string> = {
   edit: 'Editar',
 };
 
-export const HOME_ROUTE: Route = '/ventas';
+export const HOME_ROUTE: Route = '/';

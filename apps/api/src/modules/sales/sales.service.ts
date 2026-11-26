@@ -102,6 +102,16 @@ export class SalesService {
     );
   }
 
+  /** Las últimas ventas (más recientes primero), para el dashboard. */
+  async findRecent(limit: number): Promise<SaleDto[]> {
+    const sales = await this.prisma.sale.findMany({
+      include: listInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return sales.map(toBaseDto);
+  }
+
   async findOne(id: string): Promise<SaleDetailDto> {
     const sale = await this.prisma.sale.findUnique({ where: { id }, include: detailInclude });
     if (!sale) throw new NotFoundException('Venta no encontrada');

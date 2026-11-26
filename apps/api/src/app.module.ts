@@ -6,6 +6,7 @@ import { BrandsModule } from './modules/brands/brands.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { ProductsModule } from './modules/products/products.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { SalesModule } from './modules/sales/sales.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -18,6 +19,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     BrandsModule,
     ProductsModule,
     SalesModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
 })
