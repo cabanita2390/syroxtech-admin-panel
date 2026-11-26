@@ -2,7 +2,6 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +20,6 @@ export interface CurrentUser {
 }
 
 export function UserMenu({ user }: { user: CurrentUser }) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [pending, startTransition] = useTransition();
 
@@ -29,8 +27,9 @@ export function UserMenu({ user }: { user: CurrentUser }) {
     startTransition(async () => {
       await fetch('/api/auth/logout', { method: 'POST' });
       queryClient.clear();
-      router.replace('/login');
-      router.refresh();
+      // Navegación dura y `replace`: descarta el estado en memoria del router (su caché de
+      // páginas) y reemplaza la entrada del historial, así "atrás" no muestra el panel.
+      window.location.replace('/login');
     });
 
   return (

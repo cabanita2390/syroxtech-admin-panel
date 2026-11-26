@@ -2,7 +2,7 @@
 
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { appConfig } from '@/config/app';
@@ -31,10 +31,25 @@ function useSidebarCollapsed() {
   return [collapsed, setCollapsed] as const;
 }
 
+/**
+ * Red de seguridad para "atrás" después de salir: si el navegador restaura el panel desde
+ * el bfcache, se recarga para que la sesión vuelva a validarse (proxy + `/auth/me`).
+ */
+function useRevalidateOnBfcacheRestore() {
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+}
+
 /** Estructura del panel: sidebar colapsable (o drawer en móvil), topbar y contenido. */
 export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
+  useRevalidateOnBfcacheRestore();
 
   return (
     <div className="flex min-h-svh">

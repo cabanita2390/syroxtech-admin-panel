@@ -28,9 +28,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   });
 
   if (response.status === 401 && typeof window !== 'undefined') {
-    // Navegación completa a propósito: descarta la caché y el estado del cliente de la sesión vencida.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign(`/login?expired=1&next=${encodeURIComponent(window.location.pathname)}`);
+    // Navegación dura a propósito (y `replace`, para que "atrás" no vuelva a la página protegida):
+    // descarta la caché y el estado del cliente de la sesión vencida.
+    window.location.replace(
+      `/login?expired=1&next=${encodeURIComponent(window.location.pathname)}`,
+    );
   }
   if (!response.ok) throw await ApiError.fromResponse(response);
   if (response.status === 204) return undefined as T;

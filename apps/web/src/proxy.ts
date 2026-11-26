@@ -22,7 +22,11 @@ export function proxy(request: NextRequest) {
   if (hasSession && isPublic) {
     return NextResponse.redirect(new URL('/ventas', request.url));
   }
-  return NextResponse.next();
+  // Las páginas dependen de la sesión: que el navegador no las guarde (ni en el bfcache),
+  // para que "atrás" después de salir vuelva a pasar por esta verificación.
+  const response = NextResponse.next();
+  response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+  return response;
 }
 
 export const config = {
