@@ -20,8 +20,14 @@ interface ResourceConfig {
  * Fábrica de un recurso CRUD: funciones del API, claves de caché y hooks de datos.
  * Un recurso nuevo se declara en una línea y obtiene listado paginado, detalle,
  * crear, editar y eliminar con toasts e invalidación de caché.
+ * `TDetail` es el tipo de `GET /:id` cuando trae más datos que el listado (por ejemplo
+ * los ítems de una venta); por defecto es el mismo que el de la fila.
  */
-export function createResource<TEntity extends { id: string }, TInput>(config: ResourceConfig) {
+export function createResource<
+  TEntity extends { id: string },
+  TInput,
+  TDetail extends { id: string } = TEntity,
+>(config: ResourceConfig) {
   const { key, path, label, feminine = false } = config;
   const done = (verb: string) => `${label} ${verb}${feminine ? 'a' : 'o'}`;
 
@@ -33,7 +39,7 @@ export function createResource<TEntity extends { id: string }, TInput>(config: R
 
   const endpoints = {
     list: (params: ListParams) => api.get<Paginated<TEntity>>(`${path}${toQueryString(params)}`),
-    get: (id: string) => api.get<TEntity>(`${path}/${id}`),
+    get: (id: string) => api.get<TDetail>(`${path}/${id}`),
     create: (input: TInput) => api.post<TEntity>(path, input),
     update: ({ id, input }: { id: string; input: Partial<TInput> }) =>
       api.patch<TEntity>(`${path}/${id}`, input),
@@ -76,6 +82,8 @@ export function createResource<TEntity extends { id: string }, TInput>(config: R
   };
 }
 
-export type Resource<TEntity extends { id: string }, TInput> = ReturnType<
-  typeof createResource<TEntity, TInput>
->;
+export type Resource<
+  TEntity extends { id: string },
+  TInput,
+  TDetail extends { id: string } = TEntity,
+> = ReturnType<typeof createResource<TEntity, TInput, TDetail>>;

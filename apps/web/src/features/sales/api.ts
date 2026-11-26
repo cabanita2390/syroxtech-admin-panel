@@ -19,6 +19,21 @@ export interface Sale {
   createdAt: string;
 }
 
+export interface SaleItem {
+  id: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  /** Precio congelado al generar la venta. */
+  unitPrice: number;
+  subtotal: number;
+}
+
+/** `GET /sales/:id`: la venta con sus ítems. */
+export interface SaleDetail extends Sale {
+  items: SaleItem[];
+}
+
 export interface SaleInput {
   customer: { name: string; email: string };
   items: { productId: string; quantity: number }[];
@@ -44,7 +59,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   TRANSFER: 'Transferencia',
 };
 
-export const sales = createResource<Sale, SaleInput>({
+export const sales = createResource<Sale, SaleInput, SaleDetail>({
   key: 'sales',
   path: '/sales',
   label: 'Venta',
