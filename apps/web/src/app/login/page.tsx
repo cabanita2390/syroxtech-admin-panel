@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { appConfig } from '@/config/app';
+import { privacyConfig } from '@/config/privacy';
 import { LoginForm } from '@/features/auth/login-form';
 import { initials } from '@/lib/format';
 
@@ -24,6 +26,15 @@ export default function LoginPage() {
         <Suspense>
           <LoginForm />
         </Suspense>
+        <p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
+          {privacyConfig.loginNotice}{' '}
+          <Link
+            href="/privacidad"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            {privacyConfig.loginNoticeLink}
+          </Link>
+        </p>
       </div>
     </main>
   );

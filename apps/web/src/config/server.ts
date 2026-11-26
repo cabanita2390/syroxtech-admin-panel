@@ -1,4 +1,5 @@
 import 'server-only';
+import { SESSION_COOKIE } from './session';
 
 /**
  * Configuración solo del servidor de Next (route handlers, BFF y server components).
@@ -7,7 +8,6 @@ import 'server-only';
 export const serverConfig = {
   /** URL base del API, con el prefijo /api. Nunca se expone al navegador. */
   apiUrl: (process.env.API_URL || 'http://localhost:3001/api').replace(/\/$/, ''),
-  /** Cookie httpOnly donde vive el JWT. */
-  sessionCookie: 'admin_session',
+  sessionCookie: SESSION_COOKIE,
   secureCookies: process.env.NODE_ENV === 'production',
 } as const;

@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-
-/** Debe coincidir con `serverConfig.sessionCookie` (el proxy no puede importar módulos server-only). */
-const SESSION_COOKIE = 'admin_session';
-const PUBLIC_PATHS = ['/login'];
+import { HOME_ROUTE } from '@/config/navigation';
+import { GUEST_ONLY_ROUTES, PUBLIC_ROUTES, SESSION_COOKIE } from '@/config/session';
 
 /**
  * Protección optimista de rutas (Next 16 `proxy`, antes `middleware`): solo mira si existe
@@ -12,15 +10,15 @@ const PUBLIC_PATHS = ['/login'];
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const hasSession = request.cookies.has(SESSION_COOKIE);
-  const isPublic = PUBLIC_PATHS.includes(pathname);
+  const isPublic = PUBLIC_ROUTES.includes(pathname);
 
   if (!hasSession && !isPublic) {
     const login = new URL('/login', request.url);
     if (pathname !== '/') login.searchParams.set('next', `${pathname}${search}`);
     return NextResponse.redirect(login);
   }
-  if (hasSession && isPublic) {
-    return NextResponse.redirect(new URL('/ventas', request.url));
+  if (hasSession && GUEST_ONLY_ROUTES.includes(pathname)) {
+    return NextResponse.redirect(new URL(HOME_ROUTE, request.url));
   }
   // Las páginas dependen de la sesión: que el navegador no las guarde (ni en el bfcache),
   // para que "atrás" después de salir vuelva a pasar por esta verificación.
