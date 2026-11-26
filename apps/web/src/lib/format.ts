@@ -21,6 +21,16 @@ const dateTime = new Intl.DateTimeFormat(appConfig.locale, {
 });
 
 export const formatMoney = (amount: number) => money.format(amount);
+
+/** Símbolo corto de la moneda configurada ("$" para MXN o USD, "S/" para PEN) para los inputs. */
+export const currencySymbol =
+  new Intl.NumberFormat(appConfig.locale, {
+    style: 'currency',
+    currency: appConfig.currency,
+    currencyDisplay: 'narrowSymbol',
+  })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')?.value ?? appConfig.currency;
 export const formatShortDate = (value: string | Date) => shortDate.format(new Date(value));
 export const formatDateTime = (value: string | Date) => dateTime.format(new Date(value));
 

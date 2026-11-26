@@ -13,7 +13,6 @@ export function CategoriesPage() {
       title="Categorías"
       labels={{ singular: 'categoría', plural: 'categorías', create: 'Nueva Categoría' }}
       columns={categoryColumns}
-      defaultSortBy="position"
       deleteHint="No se puede eliminar una categoría que tenga subcategorías o productos."
       form={{
         schema: categorySchema,

@@ -37,7 +37,7 @@ export class CategoriesController {
   @ApiOperation({
     summary: 'Lista categorías',
     description:
-      'Búsqueda por nombre. sortBy: position | name | subcategoriesCount | parent | createdAt',
+      'Búsqueda por nombre. sortBy: hierarchy (default: cada padre seguido de sus hijas, por posición) | position | name | subcategoriesCount | parent | createdAt',
   })
   @ApiPaginatedResponse(CategoryDto)
   findAll(@Query() query: ListQueryDto) {

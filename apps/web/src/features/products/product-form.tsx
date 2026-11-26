@@ -78,7 +78,7 @@ export function ProductForm({ product }: { product?: Product }) {
           label="Descripción"
           placeholder="Descripción detallada del producto"
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <SelectField
             name="gender"
             label="Género"

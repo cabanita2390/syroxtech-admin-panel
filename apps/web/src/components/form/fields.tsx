@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { appConfig } from '@/config/app';
+import { currencySymbol } from '@/lib/format';
 import { type BaseFieldProps, FormField } from './form-field';
 
 /* Campos conectados a react-hook-form. Todos comparten FormField (etiqueta, error, a11y). */
@@ -108,7 +108,7 @@ export function NumberField({
             min={min}
             max={max}
             step={step}
-            className={prefix ? 'pl-12' : undefined}
+            className={prefix ? (prefix.length > 2 ? 'pl-12' : 'pl-8') : undefined}
             name={field.name}
             ref={field.ref}
             onBlur={field.onBlur}
@@ -125,7 +125,7 @@ export function NumberField({
 
 /** Monto en la moneda configurada (NEXT_PUBLIC_CURRENCY), con 2 decimales. */
 export function MoneyField(props: Omit<NumberFieldProps, 'step' | 'prefix' | 'min'>) {
-  return <NumberField {...props} step={0.01} min={0} prefix={appConfig.currency} />;
+  return <NumberField {...props} step={0.01} min={0} prefix={currencySymbol} />;
 }
 
 export interface SelectOption {

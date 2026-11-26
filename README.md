@@ -43,8 +43,8 @@ npm run dev:web                             # http://localhost:3000 (en otra ter
 | ---------------------- | ----------------------------------------------------------------------------------------------- |
 | `API_URL`              | URL del API. Solo la usa el servidor de Next (BFF); el navegador nunca habla directo con el API |
 | `NEXT_PUBLIC_APP_NAME` | Nombre de la tienda (marca blanca): login, menú y título                                        |
-| `NEXT_PUBLIC_LOCALE`   | Locale para fechas y montos (`en-US` por defecto)                                               |
-| `NEXT_PUBLIC_CURRENCY` | Moneda ISO 4217 para `Intl.NumberFormat` (`USD` por defecto)                                    |
+| `NEXT_PUBLIC_LOCALE`   | Locale para fechas y montos (`es-MX` por defecto)                                               |
+| `NEXT_PUBLIC_CURRENCY` | Moneda ISO 4217 para `Intl.NumberFormat` (`MXN` por defecto)                                    |
 
 Se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
 

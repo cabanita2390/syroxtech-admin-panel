@@ -134,12 +134,63 @@ describe('Categories (e2e)', () => {
       expect(res.body.data.map((c: Category) => c.name)).toEqual(['Charlie', 'Delta']);
     });
 
-    it('ordena por posición (default) y en orden descendente', async () => {
-      const asc = await ctx.api.get('/categories').expect(200);
+    it('ordena por posición y en orden descendente', async () => {
+      const asc = await ctx.api.get('/categories?sortBy=position').expect(200);
       expect(asc.body.data.map((c: Category) => c.position)).toEqual([1, 2, 3, 4, 5]);
 
       const desc = await ctx.api.get('/categories?sortBy=name&sortOrder=desc').expect(200);
       expect(desc.body.data[0].name).toBe('Echo');
+    });
+
+    it('por defecto ordena en árbol: cada padre seguido de sus hijas, por posición', async () => {
+      const bravo = await ctx.prisma.category.findFirstOrThrow({ where: { name: 'Bravo' } });
+      const delta = await ctx.prisma.category.findFirstOrThrow({ where: { name: 'Delta' } });
+      await ctx.prisma.category.createMany({
+        data: [
+          { name: 'Bravo hija 2', position: 2, parentId: bravo.id },
+          { name: 'Bravo hija 1', position: 1, parentId: bravo.id },
+          { name: 'Delta hija', position: 1, parentId: delta.id },
+        ],
+      });
+      const nieta = await ctx.prisma.category.findFirstOrThrow({ where: { name: 'Bravo hija 1' } });
+      await ctx.prisma.category.create({
+        data: { name: 'Bravo nieta', position: 1, parentId: nieta.id },
+      });
+
+      const res = await ctx.api.get('/categories').expect(200);
+      expect(res.body.data.map((c: Category) => c.name)).toEqual([
+        'Echo', // posición 1
+        'Bravo', // posición 2
+        'Bravo hija 1',
+        'Bravo nieta',
+        'Bravo hija 2',
+        'Charlie', // posición 3
+        'alpha', // posición 4
+        'Delta', // posición 5
+        'Delta hija',
+      ]);
+
+      // La paginación respeta el orden del árbol.
+      const page2 = await ctx.api.get('/categories?page=2&pageSize=3').expect(200);
+      expect(page2.body.data.map((c: Category) => c.name)).toEqual([
+        'Bravo nieta',
+        'Bravo hija 2',
+        'Charlie',
+      ]);
+      expect(page2.body.meta.total).toBe(9);
+
+      // La búsqueda filtra y conserva el orden; los comodines de LIKE se buscan literalmente.
+      const search = await ctx.api.get('/categories?search=hija').expect(200);
+      expect(search.body.data.map((c: Category) => c.name)).toEqual([
+        'Bravo hija 1',
+        'Bravo hija 2',
+        'Delta hija',
+      ]);
+      const literal = await ctx.api.get('/categories?search=%25').expect(200);
+      expect(literal.body.meta.total).toBe(0);
+
+      await ctx.prisma.category.deleteMany({ where: { name: 'Bravo nieta' } });
+      await ctx.prisma.category.deleteMany({ where: { parentId: { not: null } } });
     });
 
     it('busca sin distinguir mayúsculas', async () => {

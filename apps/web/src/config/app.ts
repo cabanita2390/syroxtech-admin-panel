@@ -5,6 +5,6 @@
  */
 export const appConfig = {
   name: process.env.NEXT_PUBLIC_APP_NAME || 'Admin Panel',
-  locale: process.env.NEXT_PUBLIC_LOCALE || 'en-US',
-  currency: process.env.NEXT_PUBLIC_CURRENCY || 'USD',
+  locale: process.env.NEXT_PUBLIC_LOCALE || 'es-MX',
+  currency: process.env.NEXT_PUBLIC_CURRENCY || 'MXN',
 } as const;

@@ -41,17 +41,25 @@ export function GenerateSaleDialog({ open, onOpenChange, onCreated }: GenerateSa
         onCreated?.(sale);
       }}
     >
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold">Cliente</legend>
-        <TextField name="customer.name" label="Nombre" placeholder="Nombre del cliente" required />
-        <TextField
-          name="customer.email"
-          type="email"
-          label="Email"
-          placeholder="cliente@correo.com"
-          description="Si el cliente ya existe, se reutiliza."
-          required
-        />
+      <fieldset className="grid gap-3">
+        <legend className="mb-3 text-sm font-semibold">Cliente</legend>
+        {/* items-start: la descripción del email no estira la celda del nombre. */}
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <TextField
+            name="customer.name"
+            label="Nombre"
+            placeholder="Nombre del cliente"
+            required
+          />
+          <TextField
+            name="customer.email"
+            type="email"
+            label="Email"
+            placeholder="cliente@correo.com"
+            description="Si el cliente ya existe, se reutiliza."
+            required
+          />
+        </div>
       </fieldset>
 
       <FieldArray
