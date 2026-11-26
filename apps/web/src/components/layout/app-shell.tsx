@@ -8,6 +8,7 @@ import { appConfig } from '@/config/app';
 import { SidebarNav } from './app-sidebar';
 import { Breadcrumbs } from './breadcrumbs';
 import { DesktopSidebar } from './desktop-sidebar';
+import { ThemeToggle } from './theme-toggle';
 import { type CurrentUser, UserMenu } from './user-menu';
 
 /**
@@ -51,6 +52,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
           <div className="min-w-0 flex-1">
             <Breadcrumbs />
           </div>
+          <ThemeToggle />
           <UserMenu user={user} />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
