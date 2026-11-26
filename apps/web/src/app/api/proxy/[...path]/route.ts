@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { serverConfig } from '@/config/server';
 import { clearSessionCookie, getSessionToken } from '@/lib/auth/session';
+import { SERVER_UNREACHABLE } from '@/lib/api/errors';
 
 /**
  * BFF: reenvía las llamadas del navegador al API agregando `Authorization: Bearer`
@@ -33,7 +34,7 @@ async function forward(request: NextRequest, ctx: RouteContext<'/api/proxy/[...p
 
   if (!upstream) {
     return NextResponse.json(
-      { statusCode: 503, error: 'SERVICE_UNAVAILABLE', message: 'El API no está disponible' },
+      { statusCode: 503, error: 'SERVICE_UNAVAILABLE', message: SERVER_UNREACHABLE },
       { status: 503 },
     );
   }

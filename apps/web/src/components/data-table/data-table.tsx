@@ -116,7 +116,7 @@ export function DataTable<T>({
             ) : query.isError ? (
               <StateRow colSpan={colSpan}>
                 <AlertCircle className="size-6 text-destructive" />
-                <p className="font-medium">No se pudieron cargar los {itemLabel}</p>
+                <p className="font-medium">No se pudo cargar el listado de {itemLabel}</p>
                 <p className="text-sm text-muted-foreground">{getErrorMessage(query.error)}</p>
                 <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
                   <RotateCw className="size-4" /> Reintentar

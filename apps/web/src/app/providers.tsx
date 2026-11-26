@@ -12,9 +12,11 @@ function createQueryClient() {
       queries: {
         staleTime: 30_000,
         refetchOnWindowFocus: false,
-        // No reintentar errores del cliente (4xx): solo fallas de red o 5xx.
+        // Sin reintentos para 4xx ni con el API caído (502/503/504): la tabla muestra su
+        // estado de error con "Reintentar" al instante. Otros 5xx o fallas de red: 1 reintento.
         retry: (failureCount, error) =>
-          !(error instanceof ApiError && error.status < 500) && failureCount < 2,
+          !(error instanceof ApiError && (error.status < 500 || error.isUnavailable)) &&
+          failureCount < 1,
       },
     },
   });
