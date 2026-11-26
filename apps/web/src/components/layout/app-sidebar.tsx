@@ -32,17 +32,17 @@ export function SidebarNav({
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden />
-            <span className={cn(collapsed && 'sr-only')}>{title}</span>
+            <span className={cn('whitespace-nowrap', collapsed && 'sr-only')}>{title}</span>
           </Link>
         );
 
-        return collapsed ? (
+        // Estructura estable (siempre con Tooltip): si cambiara al colapsar, el enlace se volvería
+        // a montar y perdería el foco. El contenido del tooltip solo existe con el menú colapsado.
+        return (
           <Tooltip key={href}>
             <TooltipTrigger asChild>{link}</TooltipTrigger>
-            <TooltipContent side="right">{title}</TooltipContent>
+            {collapsed && <TooltipContent side="right">{title}</TooltipContent>}
           </Tooltip>
-        ) : (
-          <div key={href}>{link}</div>
         );
       })}
     </nav>
