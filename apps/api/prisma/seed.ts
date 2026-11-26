@@ -30,11 +30,13 @@ const admin = {
 
 const image = (seed: string) => `https://picsum.photos/seed/${seed}/120`;
 
+/** Fecha de hace `days` días a la hora dada; nunca en el futuro (si hoy aún no es esa hora). */
 const daysAgo = (days: number, hour = 12) => {
-  const date = new Date();
+  const now = new Date();
+  const date = new Date(now);
   date.setDate(date.getDate() - days);
   date.setHours(hour, 0, 0, 0);
-  return date;
+  return date > now ? new Date(now.getTime() - (24 - hour) * 60_000) : date;
 };
 
 async function seedAdmin() {
