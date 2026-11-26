@@ -1,6 +1,8 @@
 /**
  * Seed de desarrollo y demo. Es idempotente: borra los datos de negocio y los vuelve a crear.
  * El usuario admin se crea o actualiza (upsert) con las variables SEED_ADMIN_*.
+ * Con SEED_ONLY_IF_EMPTY=true (lo usa el contenedor al arrancar) solo carga los datos de
+ * ejemplo si la base no tiene datos de negocio: reiniciar no borra lo que se haya creado.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -325,8 +327,22 @@ async function seedSales() {
   }
 }
 
+async function hasBusinessData() {
+  const [brands, categories, products, sales] = await Promise.all([
+    prisma.brand.count(),
+    prisma.category.count(),
+    prisma.product.count(),
+    prisma.sale.count(),
+  ]);
+  return brands + categories + products + sales > 0;
+}
+
 async function main() {
   await seedAdmin();
+  if (process.env.SEED_ONLY_IF_EMPTY === 'true' && (await hasBusinessData())) {
+    console.log('Seed: la base ya tiene datos; solo se actualizó el usuario admin.');
+    return;
+  }
   await clearBusinessData();
   await seedCatalog();
   await seedSales();

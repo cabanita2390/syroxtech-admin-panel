@@ -1,0 +1,19 @@
+# Contexto de build de las imágenes (raíz del monorepo): solo lo necesario.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+**/next-env.d.ts
+apps/api/src/generated
+.git
+.github
+docs
+*.md
+
+# Secretos: nunca entran a una imagen.
+**/.env
+**/.env.*
+!**/.env.example

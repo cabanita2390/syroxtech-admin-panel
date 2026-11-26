@@ -1,4 +1,12 @@
+# Todo el panel con un comando:  docker compose up --build
+#   Web:     http://localhost:3000   (admin@admin.com / Admin123!)
+#   API:     http://localhost:3001/api   ·   Swagger: http://localhost:3001/docs
+# Solo la base (para desarrollo local con npm):  docker compose up -d db
+# Todas las variables tienen valor por defecto; se pueden cambiar en un .env de la raíz.
 name: syroxtech-admin
+
+x-db-url: &db-url
+  DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@db:5432/${POSTGRES_DB:-admin_panel}?schema=public
 
 services:
   db:
@@ -17,6 +25,61 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Tarea de un solo uso en cada `up`: migraciones (y seed si la base está vacía).
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrator
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *db-url
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@admin.com}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin123!}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Administrador}
+      # Datos de ejemplo solo si la base está vacía (true/false).
+      SEED_ON_START: ${SEED_ON_START:-true}
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *db-url
+      PORT: 3001
+      # Solo para uso local: en un despliegue real se define un secreto propio.
+      JWT_SECRET: ${JWT_SECRET:-local-compose-secret-change-me-in-production-0123456789}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+    ports:
+      - '${API_PORT:-3001}:3001'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Tennis Star}
+        NEXT_PUBLIC_LOCALE: ${NEXT_PUBLIC_LOCALE:-es-MX}
+        NEXT_PUBLIC_CURRENCY: ${NEXT_PUBLIC_CURRENCY:-MXN}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # El navegador nunca llama al API: lo hace el servidor de Next (BFF) por la red interna.
+      API_URL: http://api:3001/api
+      # Compose en local sirve por HTTP; en un despliegue con HTTPS se deja en true.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - '${WEB_PORT:-3000}:3000'
 
 volumes:
   db-data:

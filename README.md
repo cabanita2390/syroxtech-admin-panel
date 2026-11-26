@@ -11,6 +11,22 @@ Monorepo con una API REST (NestJS + Prisma + PostgreSQL) y un panel web (Next.js
 
 ## Puesta en marcha
 
+### Con Docker Compose (un comando)
+
+```bash
+docker compose up --build
+```
+
+- Panel: http://localhost:3000 · API: http://localhost:3001/api · Swagger: http://localhost:3001/docs
+- Usuario: `admin@admin.com` / `Admin123!`
+- Levanta `db` (PostgreSQL 18), `migrate` (tarea de un solo uso: aplica las migraciones y, si la base está vacía, carga los datos de ejemplo), `api` y `web`. Cada servicio espera al anterior con healthchecks: `api` arranca cuando `migrate` termina bien y `web` cuando `api` está sano.
+- No hace falta ningún `.env`: todo tiene valor por defecto. Para cambiar puertos, credenciales o la marca blanca, copia `.env.example` a `.env` (las `NEXT_PUBLIC_*` se aplican al construir: `--build`).
+- Volver a levantar no borra datos (`SEED_ON_START` solo siembra una base vacía). Para empezar de cero: `docker compose down -v`.
+- Imágenes multi-stage y con usuario sin privilegios (`node`). La del API no incluye el CLI de Prisma: ese vive solo en la imagen de `migrate`.
+- La cookie de sesión va con `COOKIE_SECURE=false` porque en local se sirve por HTTP. En un despliegue con HTTPS se deja en `true` (es el valor por defecto en producción).
+
+### En local con npm (desarrollo)
+
 ```bash
 npm install
 cp .env.example .env
@@ -26,7 +42,7 @@ npm run dev:web                             # http://localhost:3000 (en otra ter
 
 - Swagger: http://localhost:3001/docs (usa `POST /api/auth/login` y pega el token en **Authorize**).
 - Usuario del seed: `admin@admin.com` / `Admin123!` (configurable con `SEED_ADMIN_*`).
-- Panel: http://localhost:3000 (redirige a `/login` y, tras entrar, a Ventas).
+- Panel: http://localhost:3000 (redirige a `/login` y, tras entrar, al Inicio).
 - Si el puerto 5432 está ocupado, cambia `POSTGRES_PORT` en `.env` y el puerto de `DATABASE_URL` en `apps/api/.env`.
 
 ## Panel web (`apps/web`)
