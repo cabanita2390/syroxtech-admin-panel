@@ -23,16 +23,19 @@ test.describe('API caído', () => {
     await context.close();
   });
 
-  test('con sesión, el panel muestra "Servidor no disponible" con Reintentar', async ({ page }) => {
+  test('con sesión, el panel espera al servidor y luego ofrece Reintentar', async ({ page }) => {
+    // Reloj controlado: se adelanta el minuto y medio de espera sin esperarlo de verdad.
+    await page.clock.install();
     // La cookie de sesión del setup vale para localhost en cualquier puerto.
     await page.goto(`${WEB_WITHOUT_API}/`);
 
-    await expect(page.getByRole('heading', { name: 'Servidor no disponible' })).toBeVisible();
-    const retry = page.getByRole('button', { name: 'Reintentar' });
-    await expect(retry).toBeVisible();
+    // Primero asume un arranque en frío (hosting gratuito) y reintenta solo.
+    await expect(page.getByRole('heading', { name: 'Despertando el servidor…' })).toBeVisible();
 
-    // Reintentar con el API todavía caído no rompe la página: sigue el mismo estado.
-    await retry.click();
+    // Si no responde, muestra el error con "Reintentar" en vez de tirar abajo la app.
+    await page.clock.runFor(95_000);
     await expect(page.getByRole('heading', { name: 'Servidor no disponible' })).toBeVisible();
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(page.getByRole('heading', { name: 'Despertando el servidor…' })).toBeVisible();
   });
 });

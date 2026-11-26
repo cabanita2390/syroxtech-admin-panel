@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { CheckboxField, Form, FormRootError, TextField } from '@/components/form';
@@ -33,6 +34,12 @@ export function LoginForm() {
     mode: 'onChange',
   });
   const { isSubmitting, isValid } = form.formState;
+
+  // Despierta el API mientras el usuario escribe (en hosting gratuito puede estar
+  // apagado por inactividad y tardar alrededor de un minuto en arrancar).
+  useEffect(() => {
+    void fetch('/api/health', { cache: 'no-store' }).catch(() => undefined);
+  }, []);
 
   const onSubmit = async (values: LoginValues) => {
     const response = await fetch('/api/auth/login', {

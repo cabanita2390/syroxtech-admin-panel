@@ -1,0 +1,46 @@
+# Blueprint de Render para el API (plan gratuito). Pasos completos en docs/DEPLOY.md.
+# El plan gratuito no admite preDeployCommand: las migraciones (y el seed, solo si la base
+# está vacía) corren al final del build, que sí llega a la base de Neon.
+services:
+  - type: web
+    name: syroxtech-admin-api
+    runtime: node
+    plan: free
+    # Misma zona que la base de Neon (AWS us-east-1) y que las funciones de Vercel (iad1).
+    region: virginia
+    branch: main
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run build -w @admin/api &&
+      npm run prisma:deploy -w @admin/api &&
+      if [ "$SEED_ON_DEPLOY" = "true" ]; then SEED_ONLY_IF_EMPTY=true npm run prisma:seed -w @admin/api; fi
+    startCommand: npm run start -w @admin/api
+    healthCheckPath: /api/health
+    # Solo se vuelve a desplegar si cambia el API (no con cambios del panel web).
+    buildFilter:
+      paths:
+        - apps/api/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      # Neon: URL "pooled" (host con -pooler) para la app y directa para las migraciones.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: SEED_ADMIN_EMAIL
+        value: admin@admin.com
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_ADMIN_NAME
+        value: Administrador
+      # Datos de ejemplo en el primer deploy (solo si la base está vacía; nunca borra).
+      - key: SEED_ON_DEPLOY
+        value: 'true'
