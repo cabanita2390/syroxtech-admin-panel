@@ -1,13 +1,13 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import type { Route } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
 import { DataTable, RowActions, useTableState } from '@/components/data-table';
 import { ConfirmDialog } from '@/components/dialogs/confirm-dialog';
 import { PageCard, PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
+import { useHrefWithReturnTo } from '@/hooks/use-return-to';
 import { type Product, products } from './api';
 import { productColumns } from './columns';
 
@@ -20,6 +20,8 @@ export function ProductsPage() {
   const query = products.useList(table.params);
   const remove = products.useRemove();
   const [deleting, setDeleting] = useState<Product | null>(null);
+  // Crear y editar recuerdan los filtros de la tabla para volver a ellos.
+  const withReturnTo = useHrefWithReturnTo();
 
   return (
     <>
@@ -27,7 +29,7 @@ export function ProductsPage() {
         title="Productos"
         actions={
           <Button asChild>
-            <Link href="/productos/new">
+            <Link href={withReturnTo('/productos/new')}>
               <Plus className="size-4" /> Nuevo Producto
             </Link>
           </Button>
@@ -45,7 +47,7 @@ export function ProductsPage() {
           rowActions={(product) => (
             <RowActions
               actions={[
-                { type: 'edit', href: `/productos/${product.id}/edit` as Route },
+                { type: 'edit', href: withReturnTo(`/productos/${product.id}/edit`) },
                 { type: 'delete', onClick: () => setDeleting(product) },
               ]}
             />

@@ -31,6 +31,14 @@ describe('Brands (e2e)', () => {
     await ctx.api.delete(`/brands/${reebok.body.id}`).expect(204);
   });
 
+  it('la BD también impide duplicados sin distinguir mayúsculas (carrera entre escrituras)', async () => {
+    // Directo con Prisma, sin la validación previa del servicio.
+    await ctx.prisma.brand.create({ data: { name: 'Fila' } });
+    await expect(ctx.prisma.brand.create({ data: { name: 'FILA' } })).rejects.toMatchObject({
+      code: 'P2002',
+    });
+  });
+
   it('rechaza con 409 renombrar a un nombre que ya existe', async () => {
     const nike = await ctx.api.post('/brands', { name: 'Nike' }).expect(201);
     await ctx.api.patch(`/brands/${nike.body.id}`, { name: 'Adidas' }).expect(409);
@@ -49,6 +57,6 @@ describe('Brands (e2e)', () => {
   it('ordena por cantidad de productos', async () => {
     const res = await ctx.api.get('/brands?sortBy=productsCount&sortOrder=desc').expect(200);
     expect(res.body.data[0]).toMatchObject({ name: 'Puma', productsCount: 1 });
-    expect(res.body.meta.total).toBe(3);
+    expect(res.body.meta.total).toBe(4); // Adidas, Fila, Nike, Puma
   });
 });

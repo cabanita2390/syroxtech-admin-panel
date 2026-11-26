@@ -15,6 +15,7 @@ import {
   TextField,
 } from '@/components/form';
 import { Button } from '@/components/ui/button';
+import { useReturnTo } from '@/hooks/use-return-to';
 import { useBrandOptions } from '@/features/brands/api';
 import { useCategoryOptions } from '@/features/categories/api';
 import {
@@ -45,6 +46,8 @@ const statusOptions = (Object.keys(PRODUCT_STATUS) as ProductStatus[]).map((valu
 /** Formulario de producto (crear y editar), con los mismos campos reutilizables que los diálogos. */
 export function ProductForm({ product }: { product?: Product }) {
   const router = useRouter();
+  // Al guardar o cancelar se vuelve al listado con los filtros que tenía.
+  const listHref = useReturnTo('/productos');
   const create = products.useCreate();
   const update = products.useUpdate();
   const categoryOptions = useCategoryOptions();
@@ -59,7 +62,7 @@ export function ProductForm({ product }: { product?: Product }) {
     const input = toProductInput(values);
     if (product) await update.mutateAsync({ id: product.id, input });
     else await create.mutateAsync(input);
-    router.push('/productos');
+    router.push(listHref);
   };
 
   return (
@@ -124,7 +127,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
       <div className="flex justify-end gap-2 border-t pt-6">
         <Button type="button" variant="outline" asChild>
-          <Link href="/productos">Cancelar</Link>
+          <Link href={listHref}>Cancelar</Link>
         </Button>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting && <Loader2 className="size-4 animate-spin" />}

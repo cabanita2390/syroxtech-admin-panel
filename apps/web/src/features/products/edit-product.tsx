@@ -4,6 +4,7 @@ import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useReturnTo } from '@/hooks/use-return-to';
 import { getErrorMessage } from '@/lib/api/errors';
 import { products } from './api';
 import { ProductForm } from './product-form';
@@ -11,6 +12,7 @@ import { ProductForm } from './product-form';
 /** Carga el producto y muestra el formulario de edición (con estados de carga y error). */
 export function EditProduct({ id }: { id: string }) {
   const { data, isPending, isError, error } = products.useOne(id);
+  const listHref = useReturnTo('/productos');
 
   if (isPending) {
     return (
@@ -27,7 +29,7 @@ export function EditProduct({ id }: { id: string }) {
         <AlertCircle className="size-6 text-destructive" />
         <p className="font-medium">{getErrorMessage(error)}</p>
         <Button variant="outline" asChild>
-          <Link href="/productos">Volver a productos</Link>
+          <Link href={listHref}>Volver a productos</Link>
         </Button>
       </div>
     );
