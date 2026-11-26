@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { serverConfig } from '@/config/server';
+import { SERVER_UNREACHABLE } from '@/lib/api/errors';
 import { setSessionCookie, type SessionUser } from '@/lib/auth/session';
 
 interface LoginBody {
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
 
   if (!upstream) {
     return NextResponse.json(
-      { statusCode: 503, error: 'SERVICE_UNAVAILABLE', message: 'El API no está disponible' },
+      { statusCode: 503, error: 'SERVICE_UNAVAILABLE', message: SERVER_UNREACHABLE },
       { status: 503 },
     );
   }

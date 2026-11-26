@@ -31,3 +31,8 @@ Thumbs.db
 
 # Next.js
 next-env.d.ts
+
+# Playwright
+test-results/
+playwright-report/
+apps/web/e2e/.auth/

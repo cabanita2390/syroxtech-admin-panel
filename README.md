@@ -118,3 +118,19 @@ npm test           # o: npm test -w @admin/api
 - Corren contra una **base aislada**: `TEST_DATABASE_URL` o, si no existe, la base de `DATABASE_URL` con el sufijo `_test` (por ejemplo `admin_panel_test`). Se crea sola si no existe y se le aplican las migraciones.
 - Por seguridad, el nombre de la base de pruebas **debe terminar en `_test`**: cada suite la vacía (`TRUNCATE`) y crea su propio usuario. La base de desarrollo nunca se toca.
 - Cobertura: auth (401, login correcto e incorrecto, validación), CRUD de categorías con las reglas de jerarquía (ciclos → 400, eliminar con hijas o productos → 409), marcas duplicadas → 409 (sin distinguir mayúsculas), paginación, orden y búsqueda (`meta`, `sortBy` inválido → 400) y generar venta (total calculado en el servidor, ítems repetidos unidos, precio congelado, upsert del cliente por email, producto inactivo → 400 sin efectos parciales).
+- Dashboard: métricas del período e históricas (las ventas canceladas no cuentan y los ingresos solo suman ventas pagadas), ventas recientes y top de productos.
+
+## Tests e2e del panel (Playwright)
+
+Prueban los flujos como un usuario real contra el stack de verdad: build de producción de Next, API y PostgreSQL.
+
+```bash
+npm run db:up
+npm run build                                   # API y web
+npx playwright install chromium                 # una vez (o usa tu Chrome: PLAYWRIGHT_CHANNEL=chrome)
+npm run test:e2e
+```
+
+- Playwright levanta tres servidores: el API en `:3301`, la web en `:3300` y una segunda web en `:3302` que apunta a un API apagado.
+- La base es propia: `E2E_DATABASE_URL` o, si no existe, la de `apps/api/.env` con el sufijo `_e2e`. Se migra y se siembra de cero en cada corrida. Por seguridad, su nombre **debe terminar en `_e2e`**.
+- Cubren: login, credenciales inválidas y redirecciones (`?next=`); CRUD de categorías con validación y el 409 al eliminar una categoría con hijas; generar una venta y verificar en el detalle el precio congelado y el total del servidor; Inicio; **salir y volver con "Atrás"** (bug 1 de la prueba manual); **API caído** en el login y en el panel, con "Reintentar" (bug 2); y el aviso de cookies con la página `/privacidad`.
