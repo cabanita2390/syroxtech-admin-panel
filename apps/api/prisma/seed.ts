@@ -28,7 +28,35 @@ const admin = {
   name: process.env.SEED_ADMIN_NAME ?? 'Administrador',
 };
 
-const image = (seed: string) => `https://picsum.photos/seed/${seed}/120`;
+/**
+ * Fotos de calzado de Unsplash (licencia Unsplash: uso libre, sin atribución obligatoria),
+ * elegidas a mano para que coincidan con cada producto y sin logos de marcas reales a la vista.
+ * URL directa del CDN de Unsplash, recortada a 240×240.
+ */
+const PRODUCT_PHOTOS: Record<string, string> = {
+  'Tenis Runner Pro': '1560769629-975ec94e6a86',
+  'Tenis Trail Grip': '1793415486840-34ffd80b1dd3',
+  'Zapatillas Urban Street': '1784822041102-274cf37c7304',
+  'Botas Explorer': '1575987116913-e96e7d490b8a',
+  'Tenis Court Classic': '1603808033192-082d6919d3e1',
+  'Zapatillas Flow': '1631542156377-473540702434',
+  'Tenis Pastel Low': '1552912276-56ef47874741',
+  'Zapatillas Studio Fit': '1606846859455-1af0b84947f3',
+  'Botines City': '1608629601270-a0007becead3',
+  'Bota Escolar Clásica': '1534233812932-59b8fa1b780c',
+  'Zapato Escolar Velcro': '1685294577815-d3f86db7d9e8',
+  'Tenis Kids Light': '1678192568478-9488ee55def6',
+  'Tenis Kids Sport': '1742390671647-bc9c5399fdf3',
+  'Sandalias Slide': '1596523027665-9da35ced2388',
+  'Tenis Retro 90': '1704951108136-0153f403c5cb',
+};
+
+const productImage = (name: string) => {
+  const photo = PRODUCT_PHOTOS[name];
+  return photo
+    ? `https://images.unsplash.com/photo-${photo}?w=240&h=240&fit=crop&auto=format&q=70`
+    : null;
+};
 
 /** Fecha de hace `days` días a la hora dada; nunca en el futuro (si hoy aún no es esa hora). */
 const daysAgo = (days: number, hour = 12) => {
@@ -199,7 +227,7 @@ async function seedCatalog() {
       categoryId: men.id,
       status: ProductStatus.INACTIVE,
     },
-  ].map((product, index) => ({ ...product, imageUrl: image(`product-${index + 1}`) }));
+  ].map((product) => ({ ...product, imageUrl: productImage(product.name) }));
 
   await prisma.product.createMany({ data: products });
 }
