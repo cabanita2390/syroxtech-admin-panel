@@ -89,17 +89,27 @@ export default defineConfig({
       stderr: 'pipe',
     },
     {
-      command: `npx next start -p ${WEB_PORT}`,
+      // Build standalone (como en producción); `next start` no sirve para esa salida.
+      command: 'node scripts/start-standalone.mjs',
       url: `http://localhost:${WEB_PORT}/login`,
-      env: { API_URL: `http://localhost:${API_PORT}/api`, COOKIE_SECURE: 'false' },
+      env: {
+        PORT: String(WEB_PORT),
+        API_URL: `http://localhost:${API_PORT}/api`,
+        COOKIE_SECURE: 'false',
+      },
       reuseExistingServer: false,
       timeout: 60_000,
     },
     {
-      command: `npx next start -p ${WEB_NO_API_PORT}`,
+      // Build standalone (como en producción); `next start` no sirve para esa salida.
+      command: 'node scripts/start-standalone.mjs',
       url: `http://localhost:${WEB_NO_API_PORT}/login`,
       // Puerto 9 (discard): nadie escucha, como un API apagado.
-      env: { API_URL: 'http://127.0.0.1:9/api', COOKIE_SECURE: 'false' },
+      env: {
+        PORT: String(WEB_NO_API_PORT),
+        API_URL: 'http://127.0.0.1:9/api',
+        COOKIE_SECURE: 'false',
+      },
       reuseExistingServer: false,
       timeout: 60_000,
     },
