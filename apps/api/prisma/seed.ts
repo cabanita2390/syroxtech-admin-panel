@@ -256,6 +256,54 @@ async function seedSales() {
     paymentStatus: PaymentStatus;
     daysAgo: number;
   }> = [
+    // Ventas antiguas (fuera de los últimos 30 días): el dashboard muestra métricas del
+    // período distintas de las históricas.
+    {
+      customer: 1,
+      items: [
+        [11, 1],
+        [2, 1],
+      ],
+      status: SaleStatus.DELIVERED,
+      paymentMethod: PaymentMethod.CARD,
+      paymentStatus: PaymentStatus.PAID,
+      daysAgo: 118,
+    },
+    {
+      customer: 3,
+      items: [[5, 2]],
+      status: SaleStatus.DELIVERED,
+      paymentMethod: PaymentMethod.TRANSFER,
+      paymentStatus: PaymentStatus.PAID,
+      daysAgo: 95,
+    },
+    {
+      customer: 0,
+      items: [[8, 1]],
+      status: SaleStatus.CANCELLED,
+      paymentMethod: PaymentMethod.CARD,
+      paymentStatus: PaymentStatus.FAILED,
+      daysAgo: 74,
+    },
+    {
+      customer: 2,
+      items: [
+        [0, 2],
+        [13, 1],
+      ],
+      status: SaleStatus.DELIVERED,
+      paymentMethod: PaymentMethod.CASH,
+      paymentStatus: PaymentStatus.PAID,
+      daysAgo: 56,
+    },
+    {
+      customer: 1,
+      items: [[4, 1]],
+      status: SaleStatus.DELIVERED,
+      paymentMethod: PaymentMethod.CARD,
+      paymentStatus: PaymentStatus.PAID,
+      daysAgo: 41,
+    },
     {
       customer: 0,
       items: [[0, 1]],
