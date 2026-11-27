@@ -52,7 +52,10 @@ async function prepareAssets() {
     }
     try {
       if (!ready()) {
-        cpSync(path.join(WEB, 'public'), path.join(appDir, 'public'), { recursive: true });
+        // `public` puede no existir (git no guarda carpetas vacías).
+        if (existsSync(path.join(WEB, 'public'))) {
+          cpSync(path.join(WEB, 'public'), path.join(appDir, 'public'), { recursive: true });
+        }
         cpSync(path.join(NEXT, 'static'), path.join(appDir, '.next/static'), { recursive: true });
         writeFileSync(marker, buildId);
       }
