@@ -43,8 +43,26 @@ const statusOptions = (Object.keys(PRODUCT_STATUS) as ProductStatus[]).map((valu
   label: PRODUCT_STATUS[value].label,
 }));
 
+interface ProductFormProps {
+  /** Producto a editar; sin él, el formulario crea uno nuevo. */
+  product?: Product;
+  /** Valores iniciales al crear (por ejemplo, una propuesta del asistente de IA). */
+  initialValues?: Partial<ProductFormValues>;
+  /** Etiqueta de la marca de `initialValues.brandId`, para mostrarla sin buscar. */
+  initialBrand?: { id: string; name: string } | null;
+  /** Modo diálogo: en lugar de volver al listado, avisa al terminar o al cancelar. */
+  onDone?: (product: Product) => void;
+  onCancel?: () => void;
+}
+
 /** Formulario de producto (crear y editar), con los mismos campos reutilizables que los diálogos. */
-export function ProductForm({ product }: { product?: Product }) {
+export function ProductForm({
+  product,
+  initialValues,
+  initialBrand,
+  onDone,
+  onCancel,
+}: ProductFormProps) {
   const router = useRouter();
   // Al guardar o cancelar se vuelve al listado con los filtros que tenía.
   const listHref = useReturnTo('/productos');
@@ -54,15 +72,17 @@ export function ProductForm({ product }: { product?: Product }) {
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
-    defaultValues: product ? toProductValues(product) : emptyProduct,
+    defaultValues: product ? toProductValues(product) : { ...emptyProduct, ...initialValues },
   });
   const { isSubmitting } = form.formState;
 
   const onSubmit = async (values: ProductFormValues) => {
     const input = toProductInput(values);
-    if (product) await update.mutateAsync({ id: product.id, input });
-    else await create.mutateAsync(input);
-    router.push(listHref);
+    const saved = product
+      ? await update.mutateAsync({ id: product.id, input })
+      : await create.mutateAsync(input);
+    if (onDone) onDone(saved);
+    else router.push(listHref);
   };
 
   return (
@@ -96,7 +116,13 @@ export function ProductForm({ product }: { product?: Product }) {
             searchPlaceholder="Buscar marca…"
             emptyText="No hay marcas con ese nombre"
             useOptions={useBrandOptions}
-            initialOption={product ? { value: product.brand.id, label: product.brand.name } : null}
+            initialOption={
+              product
+                ? { value: product.brand.id, label: product.brand.name }
+                : initialBrand
+                  ? { value: initialBrand.id, label: initialBrand.name }
+                  : null
+            }
             required
           />
           <SelectField
@@ -126,9 +152,15 @@ export function ProductForm({ product }: { product?: Product }) {
       </section>
 
       <div className="flex justify-end gap-2 border-t pt-6">
-        <Button type="button" variant="outline" asChild>
-          <Link href={listHref}>Cancelar</Link>
-        </Button>
+        {onCancel ? (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancelar
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" asChild>
+            <Link href={listHref}>Cancelar</Link>
+          </Button>
+        )}
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting && <Loader2 className="size-4 animate-spin" />}
           {product ? 'Guardar cambios' : 'Crear Producto'}
