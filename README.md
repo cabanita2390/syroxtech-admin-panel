@@ -31,7 +31,7 @@ La idea central: **agregar un CRUD nuevo es declarar configuración, no copiar p
 - **Login** con JWT en cookie httpOnly y rutas protegidas.
 - **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales; ventas recientes (con enlace a su detalle) y productos más vendidos.
 - **Categorías** (jerárquicas, con padre y posición), **Marcas** y **Productos**: CRUD completo. Eliminar algo en uso se bloquea con un mensaje claro (409).
-- **Ventas**: listado real y **"Generar Venta"** con varios ítems. El total lo calcula el servidor y el precio queda congelado en cada ítem. Incluye un detalle de solo lectura.
+- **Ventas**: listado real y **"Generar Venta"** con varios ítems. El total lo calcula el servidor y el precio queda congelado en cada ítem. El detalle incluye **Gestionar Orden**: cambio de estado con transiciones validadas, nota opcional e historial (quién y cuándo).
 - En todas las tablas: búsqueda, orden y paginación **del lado del servidor**, con el estado en la URL.
 - Marca blanca (nombre, locale y moneda por variables de entorno), modo oscuro, sidebar que se expande al pasar el mouse y aviso de cookies con página `/privacidad`.
 - Docker Compose completo, Swagger, tests e2e del API (Vitest + Supertest) y del panel (Playwright), y CI en GitHub Actions.
@@ -305,10 +305,15 @@ Cada decisión con su porqué.
 - Las ventas canceladas no cuentan y los ingresos solo suman ventas pagadas: una venta pendiente todavía no es dinero recibido.
 - Con el dashboard, `/` es el Inicio.
 
-**Detalle de venta (solo lectura).**
+**Detalle de venta y Gestionar Orden.**
 
 - El Figma nunca muestra qué productos tiene una venta. El detalle permite verificar lo que se registró con "Generar Venta": ítems, precio congelado y total calculado en el servidor.
-- Es la versión acotada del modal "Gestionar Orden", sin flujo de estados, que está fuera del alcance.
+- **Gestionar Orden** (está en el Figma): En Preparación → Enviado → Entregado, y Cancelado desde En Preparación o Enviado. Entregado y Cancelado son finales.
+  - Las transiciones se validan **en el API** (409 con un mensaje claro si no es válida). El flujo se define en un solo lugar (`sale-status.ts`) y el detalle devuelve `allowedTransitions`, así el panel no repite las reglas.
+  - Cada cambio queda en un **historial** (`sale_status_changes`): estado anterior y nuevo, nota opcional, usuario y fecha. Si el usuario se borra, el historial se conserva.
+  - El cambio y su registro van en la misma transacción, y el update es condicional al estado leído: si dos personas cambian la misma venta a la vez, una recibe 409 en lugar de pisar el cambio de la otra.
+  - Una venta cancelada deja de contar en las métricas de Inicio.
+  - Se dejó fuera el resto del modal del Figma (pagos, reembolsos, envío con transportista): depende de una pasarela y de logística, que están fuera del alcance.
 - Se abre con `?venta=<id>`, así que se puede enlazar (desde Inicio) y sobrevive a la recarga.
 
 **Demo desplegada.**
@@ -338,7 +343,7 @@ Cada decisión con su porqué.
 
 - **Stock e inventario**: existencias por producto y variante, y el bloque de inventario del dashboard.
 - **Opciones y variantes** (talla, color), SKU y **subida de imágenes** (hoy es una URL).
-- **Gestionar Orden** completo: cambio de estado con historial y auditoría por usuario.
+- **Gestionar Orden** ampliado: pagos y reembolsos, datos de envío y notificar al cliente por email al cambiar el estado.
 - **Roles y permisos**, varios usuarios y recuperación de contraseña.
 - **i18n** de la interfaz (los textos ya están centralizados por módulo) y CRUD de clientes.
 - Filtros avanzados, importación por CSV y exportación de reportes.

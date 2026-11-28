@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/table';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS, SALE_STATUS, sales } from './api';
+import { OrderManagement } from './order-management';
 
 interface SaleDetailDialogProps {
   /** Id de la venta abierta; `undefined` cierra el diálogo. */
@@ -22,8 +23,8 @@ interface SaleDetailDialogProps {
 }
 
 /**
- * Detalle de solo lectura de una venta: cliente, estado, pago e ítems con el precio
- * congelado al generarla. Es la versión acotada de "Gestionar Orden" (sin cambio de estado).
+ * Detalle de una venta: cliente, estado, pago, ítems con el precio congelado al generarla
+ * y "Gestionar Orden" (cambio de estado con nota e historial).
  */
 export function SaleDetailDialog({ saleId, onClose }: SaleDetailDialogProps) {
   const query = sales.useOne(saleId);
@@ -107,6 +108,8 @@ export function SaleDetailDialog({ saleId, onClose }: SaleDetailDialogProps) {
             Los precios unitarios son los vigentes al generar la venta y el total lo calculó el
             servidor.
           </p>
+
+          <OrderManagement sale={sale} />
         </div>
       )}
     </DetailDialog>
