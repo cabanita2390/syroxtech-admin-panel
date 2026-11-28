@@ -10,7 +10,9 @@ test.describe('Ventas', () => {
     await page.goto('/ventas');
 
     await page.getByRole('button', { name: 'Generar Venta' }).click();
-    const dialog = page.getByRole('dialog');
+    // Por nombre: el popover del combobox de productos también es role="dialog" y,
+    // mientras termina su animación de cierre, convive con el modal.
+    const dialog = page.getByRole('dialog', { name: 'Generar Venta' });
     await dialog.getByLabel('Nombre').fill(customer);
     await dialog.getByLabel('Email').fill(`e2e-${suffix}@example.com`);
 
@@ -30,7 +32,7 @@ test.describe('Ventas', () => {
 
     // Detalle: precio congelado (seed: $1,299.00) × 2 = total calculado por el API.
     await firstRow.getByRole('button', { name: 'Ver detalle' }).click();
-    const detail = page.getByRole('dialog');
+    const detail = page.getByRole('dialog', { name: 'Detalle de la venta' });
     await expect(detail.getByRole('row', { name: /Tenis Runner Pro/ })).toContainText('$1,299.00');
     await expect(detail.locator('tfoot')).toContainText('$2,598.00');
     await expect(page).toHaveURL(/venta=/);
