@@ -263,6 +263,10 @@ describe('Asistente de IA (e2e)', () => {
               categoryId: data.category.id,
             },
             summary: expect.stringContaining('Marca IA') as string,
+            display: {
+              brand: { id: data.brand.id, name: 'Marca IA' },
+              category: { id: data.category.id, name: 'Categoría IA' },
+            },
           },
         ],
       });
@@ -297,6 +301,11 @@ describe('Asistente de IA (e2e)', () => {
                 { productId: data.sandal.id, quantity: 1 },
               ],
               paymentMethod: 'TRANSFER',
+            },
+            display: {
+              products: expect.arrayContaining([
+                { id: data.runner.id, name: 'Runner IA', price: 100 },
+              ]) as unknown,
             },
           },
         ],

@@ -57,6 +57,19 @@ export class AssistantProposalDto {
 
   @ApiPropertyOptional({ description: 'Solo ventas: total estimado con los precios actuales' })
   estimatedTotal?: number;
+
+  @ApiProperty({
+    description:
+      'Nombres para mostrar la propuesta sin consultar de nuevo (marca y categoría, o productos de la venta)',
+    type: Object,
+  })
+  display: ProposalDisplay;
+}
+
+export interface ProposalDisplay {
+  brand?: { id: string; name: string };
+  category?: { id: string; name: string } | null;
+  products?: { id: string; name: string; price: number }[];
 }
 export type AssistantProposal = AssistantProposalDto;
 

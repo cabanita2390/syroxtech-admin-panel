@@ -422,11 +422,14 @@ export class AssistantToolsService {
     if (errors.length > 0) return { error: 'Datos inválidos', detalles: errors };
 
     const [brand, category] = await Promise.all([
-      this.prisma.brand.findUnique({ where: { id: value.brandId }, select: { name: true } }),
+      this.prisma.brand.findUnique({
+        where: { id: value.brandId },
+        select: { id: true, name: true },
+      }),
       value.categoryId
         ? this.prisma.category.findUnique({
             where: { id: value.categoryId },
-            select: { name: true },
+            select: { id: true, name: true },
           })
         : null,
     ]);
@@ -448,6 +451,7 @@ export class AssistantToolsService {
         categoryId: value.categoryId ?? null,
       },
       summary: `${value.name} · ${brand.name}${category ? ` · ${category.name}` : ''} · ${value.price}`,
+      display: { brand, category },
     });
     return {
       ok: true,
@@ -490,6 +494,9 @@ export class AssistantToolsService {
       },
       summary: `${value.customer.name} · ${lines.join(', ')}`,
       estimatedTotal: Math.round(estimatedTotal * 100) / 100,
+      display: {
+        products: products.map((p) => ({ id: p.id, name: p.name, price: p.price.toNumber() })),
+      },
     });
     return {
       ok: true,
