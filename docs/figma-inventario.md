@@ -1,11 +1,11 @@
-# Inventario del Figma · Prueba técnica SyroxTech
+# Inventario del diseño (Figma)
 
-Fuente: copia del archivo en los drafts de Felipe (`WTHG80oeWFMR4ffeGZxz73`, "Prueba-Tecnica-WEB (Copy)").
+Fuente: copia de trabajo del archivo de diseño (`WTHG80oeWFMR4ffeGZxz73`).
 Fecha de revisión: 2026-11-24.
 
 > **Hallazgo clave:** el Figma **no tiene frames ni componentes**. La página `Page 1` contiene solo **10 imágenes** (capturas de un admin real llamado "Tennis Star"). No hay variables, estilos, auto-layout ni Code Connect: todo lo de abajo sale de **mirar las capturas**. Los valores de estilo son aproximados.
 
-Leyenda: ✅ visible en el Figma · ❓ ambiguo o no aparece (pregunta en el buzón) · ➕ extra, fuera del mínimo del enunciado.
+Leyenda: ✅ visible en el Figma · ❓ ambiguo o no aparece (ver la sección 8, "Decisiones de alcance") · ➕ extra, fuera del mínimo del enunciado.
 
 ---
 
@@ -189,9 +189,9 @@ Sin variables en el Figma; todo es aproximado a partir de las capturas. **Es el 
 
 ---
 
-## 6. Modelo de datos propuesto (Prisma) · **solo propuesta, sin código creado**
+## 6. Modelo de datos propuesto (Prisma)
 
-Derivado de lo visible. Lo que está marcado ❓ depende de las respuestas del buzón.
+Derivado de lo visible; es el punto de partida del modelo. El esquema final, ajustado a las decisiones de la sección 8, está en `apps/api/prisma/schema.prisma`.
 
 ```prisma
 model User {                // login + "Por: Armando admin"
@@ -299,7 +299,7 @@ Fuera del modelo por el alcance: stock, opciones y variantes con SKU, imágenes 
 - `AppShell` = `AppSidebar` (items declarados en config, ítem activo por ruta, colapsable) + `Topbar` (`Breadcrumbs` automático desde la ruta, `ThemeToggle`, `UserMenu` con logout).
 - `PageHeader` (título + slot de acciones), usado en las 4 vistas.
 
-**Datos / tablas** (lo más evaluado)
+**Datos / tablas**
 - `DataTable<T>`: columnas declarativas (`header`, `accessor`/`cell`, `sortable`), búsqueda, orden y paginación **controlados por URL o estado** y conectados al servidor; estados de carga (skeleton), vacío ("No hay … para mostrar") y error con reintento; contador "Mostrando X de Y".
 - `DataTableToolbar` (buscador con debounce + slot para filtros + "Limpiar").
 - `RowActions` (ver / editar / eliminar, configurable por recurso: Productos no tiene ver, Ventas no tiene eliminar).
@@ -316,51 +316,19 @@ Fuera del modelo por el alcance: stock, opciones y variantes con SKU, imágenes 
 
 ---
 
-## 8. Estimaciones (horas)
+## 8. Decisiones de alcance
 
-### (a) Mínimo del enunciado
-| Bloque | h |
-|---|---|
-| Monorepo, Docker Compose (Postgres), Prisma: esquema, migración y seed | 1.5 |
-| API: auth (bcrypt + JWT), categories, products (+ brands de solo lectura), sales (create con items), paginación común, filtro de errores, Swagger básico | 3.5 |
-| Web: setup Next + Tailwind + shadcn, AppShell, login con cookie httpOnly + middleware | 2 |
-| Componentes reutilizables: DataTable, FormDialog, ConfirmDialog, campos, StatusBadge, capa API + hooks | 3 |
-| Módulos: Categorías (0.75) · Productos (1, formulario simplificado en página o diálogo) · Ventas + Generar Venta (1.25) | 3 |
-| Verificación de punta a punta, lint/typecheck/build, README básico | 1 |
-| **Total mínimo** | **≈ 14 h** |
+Cómo se resolvió cada punto marcado ❓:
 
-> La búsqueda, el orden y la paginación **del servidor** ya entran en el mínimo: el Figma los muestra y hacerlo desde el inicio en el `DataTable` cuesta menos que agregarlo después.
-
-### (b) Extras de "Valor agregado"
-| Extra | h | ¿Cabe en 12–18 h? |
-|---|---|---|
-| Docker Compose también con api + web (un comando) | 1 | ✅ sí |
-| README con decisiones técnicas (completo) | 0.5 | ✅ sí (obligatorio en la práctica) |
-| Swagger documentado (DTOs con ejemplos, auth bearer) | 0.5 | ✅ sí |
-| CI en GitHub Actions (lint, typecheck, test, build) | 1 | ✅ sí |
-| Tests e2e de la API (auth + CRUD de categorías) | 2 | ✅ sí (justo) |
-| Tests de componentes (DataTable, FormDialog) | 1.5 | ⚠️ solo si sobra tiempo |
-| Dashboard Inicio (ventas recientes + más vendidos; sin inventario/stock) | 2 | ⚠️ solo si sobra tiempo |
-| Modo oscuro (toggle de la topbar) | 0.5 | ⚠️ barato; buena relación costo/impacto |
-| Modal "Gestionar Orden" (detalle + cambio de estado + historial) | 3 | ❌ no cabe |
-| Opciones y variantes de producto, subida de imágenes, importar CSV, filtros avanzados | 6+ | ❌ no cabe (además choca con "sin stock") |
-| Despliegue con demo pública | 2 | ❌ no cabe salvo que sobre el viernes |
-
-**Recomendación:** mínimo (14 h) + Compose completo + README + Swagger + CI (3 h) = **≈ 17 h**. Si va sobrando tiempo: e2e de la API, después modo oscuro y después el dashboard.
-
----
-
-## 9. Preguntas ❓ (consolidadas)
-
-1. **Marca**: es obligatoria en el formulario de producto, pero no hay vista de Marcas. ¿Basta con marcas sembradas y un select? ¿O se pide el CRUD de marcas (con la misma infraestructura sería ~0.75 h)?
-2. **Producto**: el formulario no tiene **categoría**, **precio** ni **estado**, pero la tabla y las ventas los necesitan. ¿Los agrego al formulario?
-3. **Género**: ¿qué valores? Propuesta: Hombre / Mujer / Niño / Unisex.
-4. **Variantes, opciones, SKU e imágenes**: ¿quedan fuera (por "sin stock") y el formulario se reduce a la información básica? Para la imagen, ¿una URL opcional?
-5. **Generar Venta**: no hay diseño. ¿Cliente elegido de una lista sembrada o escrito en el formulario? ¿Uno o varios productos con cantidad y total calculado en el servidor? ¿Qué estado y pago iniciales?
-6. **Columna "Stock Total"** en Productos: ¿se omite (sin stock)?
-7. **Eliminar categoría con hijas o productos**: ¿bloquear con un mensaje (propuesta) o borrar en cascada?
-8. **Ver (👁) categoría** y **Gestionar Orden**: ¿se omiten o se hace un detalle simple de solo lectura?
-9. **Marca blanca**: ¿nombre y logo configurables ("Tennis Star" solo en el seed y la demo), dado que el panel debe ser genérico?
-10. **Sidebar**: ¿mostrar solo Inicio, Ventas, Categorías y Productos, o también los demás ítems deshabilitados como "próximamente"?
-11. **Moneda y formato**: las capturas usan `$1,299.00`. ¿Formato `es-MX` / MXN fijo, o configurable?
-12. **Inicio**: ¿la ruta `/` es el dashboard (extra) o redirige a Ventas o Categorías mientras tanto?
+1. **Marcas**: CRUD completo con la misma infraestructura genérica que Categorías. Sirve además como ejemplo de un CRUD armado solo con configuración.
+2. **Producto**: el formulario incluye nombre, descripción, género, marca, categoría, precio, estado (Activo/Inactivo) e imagen como URL opcional.
+3. **Género**: Hombre / Mujer / Niño / Unisex.
+4. **Variantes, opciones, SKU, subida de imágenes, importar CSV y filtros avanzados**: fuera de alcance (el panel no maneja stock).
+5. **Generar Venta**: diálogo con nombre y email del cliente, varios ítems (producto + cantidad) y método de pago. El servidor calcula el total con el precio vigente, que queda congelado en cada ítem. El cliente se busca por email y se reutiliza o se crea. Estado inicial: En Preparación; pago inicial: Pagado.
+6. **Columna "Stock Total"**: se omite.
+7. **Eliminar una categoría con hijas o productos**: se bloquea con un mensaje claro (409), sin cascada.
+8. **Ver (👁) categoría**: se omite. **Gestionar Orden**: se reemplaza por un detalle de venta de solo lectura.
+9. **Marca blanca**: nombre de la tienda, locale y moneda configurables por variables de entorno ("Tennis Star" en los datos de ejemplo).
+10. **Sidebar**: muestra solo los módulos implementados, declarados en un único archivo de configuración.
+11. **Moneda y formato**: `es-MX` / MXN por defecto, configurables.
+12. **Inicio**: dashboard con métricas de ventas, ventas recientes y productos más vendidos, sin el bloque de inventario.
