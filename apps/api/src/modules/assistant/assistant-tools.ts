@@ -3,6 +3,11 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { type FieldError, flattenValidationErrors } from '../../common/validation.js';
 import { Prisma, ProductStatus, SaleStatus } from '../../generated/prisma/client.js';
+import {
+  type BusinessCalendar,
+  BusinessCalendarService,
+  parseDay,
+} from '../../common/time/business-calendar.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { BrandsService } from '../brands/brands.service.js';
 import { CategoriesService } from '../categories/categories.service.js';
@@ -14,8 +19,6 @@ import { orderNumber } from '../sales/sales.service.js';
 import type { AssistantProposal } from './dto/assistant.dto.js';
 import type { JsonSchema, ToolDefinition } from './llm/llm-provider.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_RANGE_DAYS = 3 * 366;
 const DEFAULT_DAYS = 30;
 
@@ -25,7 +28,7 @@ class ToolInputError extends Error {}
 type Args = Record<string, unknown>;
 
 interface Period extends Required<DateRange> {
-  /** Fechas inclusivas (UTC) tal como se citan en la respuesta. */
+  /** Días inclusivos (hora del negocio) tal como se citan en la respuesta. */
   desde: string;
   hasta: string;
 }
@@ -50,8 +53,11 @@ const object = (properties: Record<string, unknown>): JsonSchema => ({
   additionalProperties: false,
 });
 const periodProps = {
-  desde: nullable('string', 'Fecha inicial inclusiva YYYY-MM-DD (UTC). null = hace 30 días.'),
-  hasta: nullable('string', 'Fecha final inclusiva YYYY-MM-DD (UTC). null = hoy.'),
+  desde: nullable(
+    'string',
+    'Fecha inicial inclusiva YYYY-MM-DD (hora de la tienda). null = hace 29 días.',
+  ),
+  hasta: nullable('string', 'Fecha final inclusiva YYYY-MM-DD (hora de la tienda). null = hoy.'),
 };
 const limitProp = nullable('integer', 'Cantidad máxima de resultados (1 a 20). null = 5.');
 
@@ -71,34 +77,36 @@ const limit = (args: Args, fallback = 5): number => {
   return Math.min(Math.max(value, 1), 20);
 };
 
-const parseDate = (value: string, key: string): Date => {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (!DATE_PATTERN.test(value) || Number.isNaN(date.getTime())) {
+/** Valida un día `YYYY-MM-DD` que mandó el modelo. */
+const checkDay = (value: string, key: string): string => {
+  try {
+    parseDay(value);
+    return value;
+  } catch {
     throw new ToolInputError(`${key} debe tener el formato YYYY-MM-DD`);
   }
-  return date;
 };
 
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-
-/** [desde, hasta] inclusivos en UTC → rango [from, to) para las consultas. */
-export function parsePeriod(desdeRaw: unknown, hastaRaw: unknown, now = new Date()): Period {
-  const today = parseDate(isoDay(now), 'hoy');
-  const hasta = typeof hastaRaw === 'string' ? parseDate(hastaRaw, 'hasta') : today;
+/**
+ * [desde, hasta] inclusivos, en días del negocio (`BUSINESS_TIMEZONE`) → rango [from, to)
+ * para las consultas. Sin fechas: los últimos 30 días, hoy incluido.
+ */
+export function parsePeriod(
+  desdeRaw: unknown,
+  hastaRaw: unknown,
+  calendar: BusinessCalendar,
+  now = new Date(),
+): Period {
+  const hasta = typeof hastaRaw === 'string' ? checkDay(hastaRaw, 'hasta') : calendar.today(now);
   const desde =
     typeof desdeRaw === 'string'
-      ? parseDate(desdeRaw, 'desde')
-      : new Date(hasta.getTime() - (DEFAULT_DAYS - 1) * DAY_MS);
+      ? checkDay(desdeRaw, 'desde')
+      : calendar.addDays(hasta, -(DEFAULT_DAYS - 1));
   if (desde > hasta) throw new ToolInputError('desde no puede ser posterior a hasta');
-  if ((hasta.getTime() - desde.getTime()) / DAY_MS > MAX_RANGE_DAYS) {
+  if (calendar.daysBetween(desde, hasta).length > MAX_RANGE_DAYS) {
     throw new ToolInputError('El período no puede superar 3 años');
   }
-  return {
-    from: desde,
-    to: new Date(hasta.getTime() + DAY_MS),
-    desde: isoDay(desde),
-    hasta: isoDay(hasta),
-  };
+  return calendar.range(desde, hasta);
 }
 
 const percentChange = (current: number, previous: number): number | null =>
@@ -129,6 +137,7 @@ export class AssistantToolsService {
     private readonly products: ProductsService,
     private readonly brands: BrandsService,
     private readonly categories: CategoriesService,
+    private readonly calendar: BusinessCalendarService,
   ) {
     this.tools = Object.fromEntries(this.build().map((tool) => [tool.definition.name, tool]));
   }
@@ -163,7 +172,7 @@ export class AssistantToolsService {
             'Ventas (no canceladas), ingresos (solo ventas pagadas) y ticket promedio de un período, más el detalle por método de pago.',
           parameters: object(periodProps),
         },
-        execute: (args) => this.salesSummary(parsePeriod(args.desde, args.hasta)),
+        execute: (args) => this.salesSummary(parsePeriod(args.desde, args.hasta, this.calendar)),
       },
       {
         definition: {
@@ -172,7 +181,7 @@ export class AssistantToolsService {
           parameters: object({ ...periodProps, limite: limitProp }),
         },
         execute: async (args) => {
-          const period = parsePeriod(args.desde, args.hasta);
+          const period = parsePeriod(args.desde, args.hasta, this.calendar);
           const rows = await this.dashboard.topProducts({ ...period, limit: limit(args) });
           return {
             periodo: { desde: period.desde, hasta: period.hasta },
@@ -192,7 +201,8 @@ export class AssistantToolsService {
             'Productos ACTIVOS con menos unidades vendidas en un período (incluye los que no vendieron nada). Útil para recomendar promociones.',
           parameters: object({ ...periodProps, limite: limitProp }),
         },
-        execute: (args) => this.slowMovers(parsePeriod(args.desde, args.hasta), limit(args)),
+        execute: (args) =>
+          this.slowMovers(parsePeriod(args.desde, args.hasta, this.calendar), limit(args)),
       },
       {
         definition: {
@@ -207,8 +217,8 @@ export class AssistantToolsService {
           }),
         },
         execute: async (args) => {
-          const a = parsePeriod(args.a_desde, args.a_hasta);
-          const b = parsePeriod(args.b_desde, args.b_hasta);
+          const a = parsePeriod(args.a_desde, args.a_hasta, this.calendar);
+          const b = parsePeriod(args.b_desde, args.b_hasta, this.calendar);
           const [ma, mb] = await Promise.all([
             this.dashboard.metrics(a),
             this.dashboard.metrics(b),
@@ -231,7 +241,8 @@ export class AssistantToolsService {
             'Clientes que más gastaron en un período (solo ventas pagadas y no canceladas), con su número de compras.',
           parameters: object({ ...periodProps, limite: limitProp }),
         },
-        execute: (args) => this.topCustomers(parsePeriod(args.desde, args.hasta), limit(args)),
+        execute: (args) =>
+          this.topCustomers(parsePeriod(args.desde, args.hasta, this.calendar), limit(args)),
       },
       {
         definition: {
@@ -300,7 +311,8 @@ export class AssistantToolsService {
             'Clientes: total registrados y, en un período, cuántos compraron, cuántos compraron por primera vez (nuevos) y cuántos repitieron compra (ventas no canceladas).',
           parameters: object(periodProps),
         },
-        execute: (args) => this.customersSummary(parsePeriod(args.desde, args.hasta)),
+        execute: (args) =>
+          this.customersSummary(parsePeriod(args.desde, args.hasta, this.calendar)),
       },
       {
         definition: {
@@ -325,7 +337,8 @@ export class AssistantToolsService {
             'Unidades vendidas (ventas no canceladas) e ingresos (solo pagadas) por marca y por categoría en un período, de mayor a menor ingreso.',
           parameters: object(periodProps),
         },
-        execute: (args) => this.salesByBrandAndCategory(parsePeriod(args.desde, args.hasta)),
+        execute: (args) =>
+          this.salesByBrandAndCategory(parsePeriod(args.desde, args.hasta, this.calendar)),
       },
       {
         definition: {
@@ -575,7 +588,7 @@ export class AssistantToolsService {
       ),
       ventas: sales.map((sale) => ({
         orden: orderNumber(sale.id),
-        fecha: sale.createdAt.toISOString(),
+        fecha: this.calendar.formatDateTime(sale.createdAt), // hora de la tienda
         cliente: sale.customer.name,
         email: sale.customer.email,
         total: sale.total.toNumber(),

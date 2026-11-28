@@ -1,3 +1,8 @@
+import { isValidTimeZone } from '../common/time/business-calendar.js';
+
+/** Zona por defecto: coherente con el formato es-MX / MXN de la web. */
+export const DEFAULT_BUSINESS_TIMEZONE = 'America/Mexico_City';
+
 /**
  * Validación y tipado de las variables de entorno que lee la API.
  * Mantener sincronizado con apps/api/.env.example.
@@ -18,6 +23,11 @@ export interface Env {
   ASSISTANT_PER_MINUTE_LIMIT: number;
   ASSISTANT_MAX_OUTPUT_TOKENS: number;
   ASSISTANT_TIMEOUT_MS: number;
+  /**
+   * Zona horaria IANA del negocio. Define qué es "hoy", los días del gráfico y los
+   * períodos del dashboard y del asistente (las fechas se guardan en UTC).
+   */
+  BUSINESS_TIMEZONE: string;
 }
 
 const DURATION_PATTERN = /^\d+(ms|s|m|h|d|w|y)?$/;
@@ -54,6 +64,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const assistantMaxOutputTokens = positiveInt('ASSISTANT_MAX_OUTPUT_TOKENS', 2000);
   const assistantTimeoutMs = positiveInt('ASSISTANT_TIMEOUT_MS', 45_000);
 
+  const businessTimeZone = read('BUSINESS_TIMEZONE') ?? DEFAULT_BUSINESS_TIMEZONE;
+  if (!isValidTimeZone(businessTimeZone)) {
+    errors.push('BUSINESS_TIMEZONE debe ser una zona IANA, por ejemplo America/Mexico_City');
+  }
+
   const corsOrigin = (read('CORS_ORIGIN') ?? 'http://localhost:3000')
     .split(',')
     .map((origin) => origin.trim())
@@ -76,5 +91,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     ASSISTANT_PER_MINUTE_LIMIT: assistantPerMinuteLimit,
     ASSISTANT_MAX_OUTPUT_TOKENS: assistantMaxOutputTokens,
     ASSISTANT_TIMEOUT_MS: assistantTimeoutMs,
+    BUSINESS_TIMEZONE: businessTimeZone,
   };
 }

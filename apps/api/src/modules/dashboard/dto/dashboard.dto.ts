@@ -28,7 +28,10 @@ export class SalesMetricsDto {
 }
 
 export class DailySalesDto {
-  @ApiProperty({ example: '2026-11-27', description: 'Día (UTC), YYYY-MM-DD' })
+  @ApiProperty({
+    example: '2026-11-27',
+    description: 'Día en la zona del negocio (BUSINESS_TIMEZONE), YYYY-MM-DD',
+  })
   date: string;
 
   @ApiProperty({ description: 'Ventas no canceladas del día' })
@@ -59,7 +62,7 @@ export class DashboardSummaryDto {
   @ApiProperty({ example: 30 })
   periodDays: number;
 
-  @ApiProperty({ description: 'Inicio del período (inclusive)' })
+  @ApiProperty({ description: 'Inicio del período (00:00 del primer día, hora del negocio)' })
   periodStart: Date;
 
   @ApiProperty({ type: SalesMetricsDto, description: 'Métricas de los últimos `periodDays` días' })

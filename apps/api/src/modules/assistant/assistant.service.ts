@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
 import { AssistantRateLimiter } from './assistant-rate-limiter.js';
 import { AssistantToolsService, type ToolRunContext } from './assistant-tools.js';
+import { BusinessCalendarService } from '../../common/time/business-calendar.js';
 import { buildSystemPrompt } from './assistant.prompt.js';
 import type {
   AssistantChatRequestDto,
@@ -33,6 +34,7 @@ export class AssistantService {
     @Inject(LLM_PROVIDER) private readonly provider: LlmProvider | null,
     private readonly tools: AssistantToolsService,
     private readonly limiter: AssistantRateLimiter,
+    private readonly calendar: BusinessCalendarService,
     config: ConfigService<Env, true>,
   ) {
     this.maxOutputTokens = config.get('ASSISTANT_MAX_OUTPUT_TOKENS', { infer: true });
@@ -58,7 +60,7 @@ export class AssistantService {
     const started = Date.now();
     try {
       const result = await this.provider.run({
-        system: buildSystemPrompt(this.appName, new Date().toISOString().slice(0, 10)),
+        system: buildSystemPrompt(this.appName, this.calendar.today(), this.calendar.timeZone),
         messages: dto.messages.slice(-HISTORY_TURNS),
         tools: this.tools.definitions,
         executeTool: (call) => this.tools.execute(call.name, call.arguments, ctx),

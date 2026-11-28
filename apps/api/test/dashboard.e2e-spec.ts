@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { BusinessCalendar } from '../src/common/time/business-calendar.js';
+import { DEFAULT_BUSINESS_TIMEZONE } from '../src/config/env.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestContext, type TestContext } from './utils.js';
 
@@ -96,8 +98,8 @@ describe('Dashboard (e2e)', () => {
     // exactamente lo mismo que las tarjetas del período.
     type Day = { date: string; salesCount: number; revenue: number };
     const daily = res.body.daily as Day[];
-    const today = new Date().toISOString().slice(0, 10);
-    expect(daily.length).toBeGreaterThanOrEqual(30);
+    const today = new BusinessCalendar(DEFAULT_BUSINESS_TIMEZONE).today();
+    expect(daily).toHaveLength(30); // 30 días de calendario, hoy incluido
     expect(daily.at(-1)).toEqual({ date: today, salesCount: 3, revenue: 400 });
     expect(daily.slice(0, -1).every((day) => day.salesCount === 0 && day.revenue === 0)).toBe(true);
     const sum = (days: Day[], key: 'salesCount' | 'revenue') =>

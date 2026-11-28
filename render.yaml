@@ -46,6 +46,9 @@ services:
         sync: false
       - key: APP_NAME
         value: Tennis Star
+      # Zona horaria IANA del negocio ("hoy", días del gráfico y períodos). Cada cliente pone la suya.
+      - key: BUSINESS_TIMEZONE
+        value: America/Mexico_City
       - key: ASSISTANT_MODEL
         value: gpt-6-luna
       - key: ASSISTANT_DAILY_LIMIT

@@ -96,11 +96,11 @@ npm run dev:web                             # http://localhost:3000 (en otra ter
 
 Cada `.env.example` documenta todas las variables que el código lee realmente.
 
-| Archivo                  | Variables principales                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `NEXT_PUBLIC_*`, `COOKIE_SECURE`                                            |
-| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*` |
-| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`           |
+| Archivo                  | Variables principales                                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `BUSINESS_TIMEZONE`, `OPENAI_API_KEY`, `NEXT_PUBLIC_*`, `COOKIE_SECURE`                                                            |
+| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*`, `BUSINESS_TIMEZONE`, `OPENAI_API_KEY` y `ASSISTANT_*` |
+| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`                                                                  |
 
 Las del panel se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
 
@@ -268,7 +268,7 @@ Panel (Sheet) ──▶ BFF Next ──▶ POST /api/assistant/chat ──▶ As
 - **Límites** (la demo es pública): 20 mensajes por usuario y por día y 5 por minuto (configurables), tope de tokens de salida, historial recortado a 10 turnos, hasta 5 vueltas de herramientas y timeout. Un fallo del proveedor no consume el cupo.
 - **Costo medido**: unos 2.500 a 4.500 tokens de entrada y ~150 de salida por mensaje, es decir unos **US$0.0004**: con US$4 alcanzan unos 10.000 mensajes.
 - **Sin clave** (`OPENAI_API_KEY` vacía, como en el CI): el asistente responde "no disponible" y el resto del panel funciona igual.
-- Las fechas de los períodos se interpretan en UTC.
+- "Hoy", "este mes" y los demás períodos se interpretan en la zona horaria del negocio (`BUSINESS_TIMEZONE`), igual que el dashboard. El cupo diario de mensajes se reinicia a medianoche UTC.
 
 **Por qué function calling y no texto a SQL**:
 
@@ -281,7 +281,7 @@ Panel (Sheet) ──▶ BFF Next ──▶ POST /api/assistant/chat ──▶ As
 - La IA puede equivocarse con un precio o con un producto. Crear una venta o un producto tiene consecuencias reales.
 - El usuario ve el formulario prellenado, corrige lo que haga falta y decide. Así quedan la seguridad, el control y la trazabilidad, y se reutilizan las mismas validaciones de siempre.
 
-**Mejoras futuras del asistente**: respuestas en streaming, conversaciones guardadas, límites en Redis o en la base (hoy en memoria, suficiente para una instancia), zona horaria por tienda y más herramientas (por ejemplo, cambiar el estado de una orden, también con aprobación).
+**Mejoras futuras del asistente**: respuestas en streaming, conversaciones guardadas, límites en Redis o en la base (hoy en memoria, suficiente para una instancia) y más herramientas (por ejemplo, cambiar el estado de una orden, también con aprobación).
 
 ## Decisiones técnicas
 
@@ -372,7 +372,8 @@ Cada decisión con su porqué.
 - **Búsqueda, orden y paginación en el servidor**, con un formato de respuesta común: escala con miles de registros y el `DataTable` es el mismo para todos los recursos.
 - **Eliminar algo en uso se bloquea con un 409 y un mensaje claro**, sin borrados en cascada.
 - **El CSV se genera en el servidor** (`GET /sales/export`, `GET /products/export`), no en el navegador. El navegador solo tiene la página visible; el servidor exporta _todas_ las filas que coinciden, reutilizando el mismo filtro y la misma lista blanca de orden que el listado (una sola fuente de verdad). Tiene un tope de 10.000 filas. El archivo va en UTF-8 con BOM para que Excel muestre bien los acentos, y los textos que empiezan con `=`, `+`, `-` o `@` se neutralizan para evitar la inyección de fórmulas. Se descartó generar `.xlsx`: suma una dependencia pesada y el CSV ya abre en Excel.
-- **El gráfico de Inicio usa los mismos filtros que las tarjetas** (sin canceladas e ingresos solo de ventas pagadas), así que la suma de las barras coincide exactamente con "Ingresos". Los días sin ventas van en 0 y se agrupan por día UTC. Son barras y no una curva porque una curva suavizada inventa valores entre días con pocas ventas. Usa el componente de gráficos de shadcn (Recharts) y toma los colores de variables CSS, así que respeta el modo oscuro.
+- **Los días se cuentan en la zona horaria del negocio** (`BUSINESS_TIMEZONE`, por defecto `America/Mexico_City`, coherente con `es-MX`/`MXN`). Las fechas se guardan en UTC, pero una venta a las 11:30 p. m. en Bogotá es de ese día aunque en UTC ya sea el siguiente. "Hoy", los "últimos 30 días" (30 días de calendario, hoy incluido), los días del gráfico y los períodos del asistente ("este mes", "ayer") salen de un único helper (`BusinessCalendar`), así no hay dos lógicas que se contradigan. Cada cliente (MX, CO, PE, CL, AR) pone su zona sin tocar código.
+- **El gráfico de Inicio usa los mismos filtros que las tarjetas** (sin canceladas e ingresos solo de ventas pagadas), así que la suma de las barras coincide exactamente con "Ingresos". Los días sin ventas van en 0. Son barras y no una curva porque una curva suavizada inventa valores entre días con pocas ventas. Usa el componente de gráficos de shadcn (Recharts) y toma los colores de variables CSS, así que respeta el modo oscuro.
 - **Unicidad de las marcas sin distinguir mayúsculas**, validada en el servicio y garantizada por un índice único sobre `lower(name)`, que cubre las escrituras simultáneas.
 
 ## Mejoras futuras

@@ -61,6 +61,8 @@ services:
       # Asistente de IA: opcional. Sin clave responde "no disponible" y el resto funciona igual.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Tennis Star}
+      # Zona horaria del negocio: "hoy", los días del gráfico y los períodos del dashboard.
+      BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-America/Mexico_City}
     ports:
       - '${API_PORT:-3001}:3001'
 
