@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -20,9 +21,13 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js';
+import { setCsvDownload, toCsv } from '../../common/export/csv.js';
+import { PRODUCTS_CSV } from './products.csv.js';
 import { ProductsService } from './products.service.js';
 import {
   CreateProductDto,
@@ -46,6 +51,20 @@ export class ProductsController {
   @ApiPaginatedResponse(ProductDto)
   findAll(@Query() query: ProductListQueryDto) {
     return this.products.findAll(query);
+  }
+
+  // Antes de `:id`: si no, "export" se tomaría como un id.
+  @Get('export')
+  @ApiOperation({
+    summary: 'Exporta productos a CSV',
+    description:
+      'Mismos parámetros que el listado (búsqueda, filtros y orden), sin paginar (máximo 10.000 filas). CSV UTF-8 con BOM para Excel.',
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ description: 'Archivo productos-AAAA-MM-DD.csv' })
+  async export(@Query() query: ProductListQueryDto, @Res({ passthrough: true }) res: Response) {
+    setCsvDownload(res, 'productos');
+    return toCsv(PRODUCTS_CSV, await this.products.findForExport(query));
   }
 
   @Get(':id')

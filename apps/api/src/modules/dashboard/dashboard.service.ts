@@ -2,11 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, SaleStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesService } from '../sales/sales.service.js';
-import type { DashboardSummaryDto, SalesMetricsDto, TopProductDto } from './dto/dashboard.dto.js';
+import type {
+  DailySalesDto,
+  DashboardSummaryDto,
+  SalesMetricsDto,
+  TopProductDto,
+} from './dto/dashboard.dto.js';
 
 const RECENT_SALES = 5;
 const TOP_PRODUCTS = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+const startOfUtcDay = (date: Date) =>
+  Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 
 /** Las ventas canceladas no cuentan en ninguna métrica. */
 const notCancelled = { status: { not: SaleStatus.CANCELLED } } satisfies Prisma.SaleWhereInput;
@@ -20,13 +29,44 @@ export class DashboardService {
 
   async summary(days: number): Promise<DashboardSummaryDto> {
     const periodStart = new Date(Date.now() - days * DAY_MS);
-    const [period, allTime, recentSales, topProducts] = await Promise.all([
+    const [period, allTime, recentSales, topProducts, daily] = await Promise.all([
       this.metrics({ createdAt: { gte: periodStart } }),
       this.metrics({}),
       this.sales.findRecent(RECENT_SALES),
       this.topProducts(),
+      this.daily(periodStart),
     ]);
-    return { periodDays: days, periodStart, period, allTime, recentSales, topProducts };
+    return { periodDays: days, periodStart, period, allTime, recentSales, topProducts, daily };
+  }
+
+  /**
+   * Serie diaria (día UTC) con el mismo filtro que las métricas del período: desde
+   * `periodStart`, sin canceladas, e ingresos solo de ventas pagadas. Así el gráfico
+   * suma exactamente lo que muestran las tarjetas. Los días sin ventas van en 0.
+   */
+  private async daily(periodStart: Date): Promise<DailySalesDto[]> {
+    const rows = await this.prisma.$queryRaw<
+      { date: string; salesCount: number; revenue: Prisma.Decimal | null }[]
+    >(Prisma.sql`
+      SELECT to_char(s.created_at, 'YYYY-MM-DD') AS date,
+             COUNT(*)::int AS "salesCount",
+             SUM(s.total) FILTER (WHERE s.payment_status = 'PAID') AS revenue
+      FROM sales s
+      WHERE s.status <> 'CANCELLED' AND s.created_at >= ${periodStart}
+      GROUP BY 1
+    `);
+    const byDay = new Map(rows.map((row) => [row.date, row]));
+    const series: DailySalesDto[] = [];
+    for (let day = startOfUtcDay(periodStart); day <= Date.now(); day += DAY_MS) {
+      const date = isoDay(new Date(day));
+      const row = byDay.get(date);
+      series.push({
+        date,
+        salesCount: row?.salesCount ?? 0,
+        revenue: row?.revenue ? Number(row.revenue) : 0,
+      });
+    }
+    return series;
   }
 
   /**

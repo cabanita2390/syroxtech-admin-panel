@@ -27,6 +27,17 @@ export class SalesMetricsDto {
   averageTicket: number;
 }
 
+export class DailySalesDto {
+  @ApiProperty({ example: '2026-11-27', description: 'Día (UTC), YYYY-MM-DD' })
+  date: string;
+
+  @ApiProperty({ description: 'Ventas no canceladas del día' })
+  salesCount: number;
+
+  @ApiProperty({ description: 'Ingresos del día (solo ventas pagadas)' })
+  revenue: number;
+}
+
 export class TopProductDto {
   @ApiProperty({ format: 'uuid' })
   productId: string;
@@ -62,4 +73,11 @@ export class DashboardSummaryDto {
 
   @ApiProperty({ type: [TopProductDto], description: 'Top 5 productos por unidades vendidas' })
   topProducts: TopProductDto[];
+
+  @ApiProperty({
+    type: [DailySalesDto],
+    description:
+      'Ventas e ingresos por día del período (días sin ventas en 0). Suma lo mismo que `period`.',
+  })
+  daily: DailySalesDto[];
 }

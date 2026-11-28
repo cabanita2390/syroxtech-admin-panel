@@ -91,5 +91,21 @@ describe('Dashboard (e2e)', () => {
     // Con un período de 90 días entra la venta antigua.
     const quarter = await ctx.api.get('/dashboard/summary?days=90').expect(200);
     expect(quarter.body.period).toEqual(res.body.allTime);
+
+    // Serie diaria: un punto por día (UTC) hasta hoy, días sin ventas en 0, y suma
+    // exactamente lo mismo que las tarjetas del período.
+    type Day = { date: string; salesCount: number; revenue: number };
+    const daily = res.body.daily as Day[];
+    const today = new Date().toISOString().slice(0, 10);
+    expect(daily.length).toBeGreaterThanOrEqual(30);
+    expect(daily.at(-1)).toEqual({ date: today, salesCount: 3, revenue: 400 });
+    expect(daily.slice(0, -1).every((day) => day.salesCount === 0 && day.revenue === 0)).toBe(true);
+    const sum = (days: Day[], key: 'salesCount' | 'revenue') =>
+      days.reduce((total, day) => total + day[key], 0);
+    expect(sum(daily, 'revenue')).toBe(res.body.period.revenue);
+    expect(sum(daily, 'salesCount')).toBe(res.body.period.salesCount);
+    const quarterDaily = quarter.body.daily as Day[];
+    expect(sum(quarterDaily, 'revenue')).toBe(450);
+    expect(new Set(quarterDaily.map((day) => day.date)).size).toBe(quarterDaily.length);
   });
 });

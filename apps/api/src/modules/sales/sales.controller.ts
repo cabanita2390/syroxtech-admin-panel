@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -6,11 +6,15 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ListQueryDto } from '../../common/dto/list-query.dto.js';
 import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js';
+import { setCsvDownload, toCsv } from '../../common/export/csv.js';
 import { CreateSaleDto, SaleDetailDto, SaleDto } from './dto/sale.dto.js';
+import { SALES_CSV } from './sales.csv.js';
 import { SalesService } from './sales.service.js';
 
 @ApiTags('sales')
@@ -28,6 +32,20 @@ export class SalesController {
   @ApiPaginatedResponse(SaleDto)
   findAll(@Query() query: ListQueryDto) {
     return this.sales.findAll(query);
+  }
+
+  // Antes de `:id`: si no, "export" se tomaría como un id.
+  @Get('export')
+  @ApiOperation({
+    summary: 'Exporta ventas a CSV',
+    description:
+      'Mismos parámetros que el listado (búsqueda y orden), sin paginar (máximo 10.000 filas). CSV UTF-8 con BOM para Excel.',
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ description: 'Archivo ventas-AAAA-MM-DD.csv' })
+  async export(@Query() query: ListQueryDto, @Res({ passthrough: true }) res: Response) {
+    setCsvDownload(res, 'ventas');
+    return toCsv(SALES_CSV, await this.sales.findForExport(query));
   }
 
   @Get(':id')
