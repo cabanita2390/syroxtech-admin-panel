@@ -30,7 +30,7 @@ test.describe('Exportar y gráfico', () => {
     expect(download.suggestedFilename()).toMatch(/^ventas-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = await readFile(await download.path(), 'utf8');
     expect(text.replace(BOM, '').split('\r\n')[0]).toBe(
-      'N.º de orden,Fecha (UTC),Cliente,Email,Estado,Método de pago,Pago,Unidades,Total',
+      'N.º de orden,Fecha,Cliente,Email,Estado,Método de pago,Pago,Unidades,Total',
     );
   });
 

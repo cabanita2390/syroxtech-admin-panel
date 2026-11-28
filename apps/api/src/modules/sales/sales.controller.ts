@@ -25,15 +25,19 @@ import { type AuthUser, CurrentUser } from '../../common/decorators/current-user
 import { ListQueryDto } from '../../common/dto/list-query.dto.js';
 import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js';
 import { setCsvDownload, toCsv } from '../../common/export/csv.js';
+import { BusinessCalendarService } from '../../common/time/business-calendar.js';
 import { CreateSaleDto, SaleDetailDto, SaleDto, UpdateSaleStatusDto } from './dto/sale.dto.js';
-import { SALES_CSV } from './sales.csv.js';
+import { salesCsvColumns } from './sales.csv.js';
 import { SalesService } from './sales.service.js';
 
 @ApiTags('sales')
 @ApiBearerAuth()
 @Controller('sales')
 export class SalesController {
-  constructor(private readonly sales: SalesService) {}
+  constructor(
+    private readonly sales: SalesService,
+    private readonly calendar: BusinessCalendarService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -56,8 +60,8 @@ export class SalesController {
   @ApiProduces('text/csv')
   @ApiOkResponse({ description: 'Archivo ventas-AAAA-MM-DD.csv' })
   async export(@Query() query: ListQueryDto, @Res({ passthrough: true }) res: Response) {
-    setCsvDownload(res, 'ventas');
-    return toCsv(SALES_CSV, await this.sales.findForExport(query));
+    setCsvDownload(res, 'ventas', this.calendar.today());
+    return toCsv(salesCsvColumns(this.calendar), await this.sales.findForExport(query));
   }
 
   @Get(':id')

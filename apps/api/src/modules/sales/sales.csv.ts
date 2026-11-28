@@ -1,4 +1,5 @@
-import { type CsvColumn, csvDateTime } from '../../common/export/csv.js';
+import type { CsvColumn } from '../../common/export/csv.js';
+import type { BusinessCalendar } from '../../common/time/business-calendar.js';
 import type { PaymentMethod, PaymentStatus } from '../../generated/prisma/enums.js';
 import type { SaleDto } from './dto/sale.dto.js';
 import { SALE_STATUS_LABEL } from './sale-status.js';
@@ -14,10 +15,10 @@ const PAYMENT_METHOD: Record<PaymentMethod, string> = {
   TRANSFER: 'Transferencia',
 };
 
-/** Columnas del CSV de ventas (mismos textos que el panel). */
-export const SALES_CSV: CsvColumn<SaleDto>[] = [
+/** Columnas del CSV de ventas (mismos textos que el panel; fechas en hora de la tienda). */
+export const salesCsvColumns = (calendar: BusinessCalendar): CsvColumn<SaleDto>[] => [
   { header: 'N.º de orden', value: (sale) => sale.orderNumber },
-  { header: 'Fecha (UTC)', value: (sale) => csvDateTime(sale.createdAt) },
+  { header: 'Fecha', value: (sale) => calendar.formatDateTime(sale.createdAt) },
   { header: 'Cliente', value: (sale) => sale.customer.name },
   { header: 'Email', value: (sale) => sale.customer.email },
   { header: 'Estado', value: (sale) => SALE_STATUS_LABEL[sale.status] },

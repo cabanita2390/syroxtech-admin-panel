@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toCsv } from '../src/common/export/csv.js';
+import { BusinessCalendar } from '../src/common/time/business-calendar.js';
+import { DEFAULT_BUSINESS_TIMEZONE } from '../src/config/env.js';
 import { createTestContext, type TestContext } from './utils.js';
 
 const BOM = String.fromCharCode(0xfeff);
@@ -48,18 +50,22 @@ describe('Exportar a CSV (e2e)', () => {
       .get('/sales/export?search=ana&sortBy=total&sortOrder=desc')
       .expect(200);
     expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
-    expect(res.headers['content-disposition']).toMatch(
-      /^attachment; filename="ventas-\d{4}-\d{2}-\d{2}\.csv"$/,
-    );
+    // El nombre lleva el día de hoy de la tienda (no el día UTC).
+    const today = new BusinessCalendar(DEFAULT_BUSINESS_TIMEZONE).today();
+    expect(res.headers['content-disposition']).toBe(`attachment; filename="ventas-${today}.csv"`);
     expect(res.text.startsWith(BOM)).toBe(true);
 
     const [header, ...rows] = lines(res.text);
     expect(header).toBe(
-      'N.º de orden,Fecha (UTC),Cliente,Email,Estado,Método de pago,Pago,Unidades,Total',
+      'N.º de orden,Fecha,Cliente,Email,Estado,Método de pago,Pago,Unidades,Total',
     );
     expect(rows).toHaveLength(2); // solo las de Ana
     expect(rows[0]).toMatch(/,Ana Núñez,ana@example.com,En Preparación,Efectivo,Pagado,3,361.5$/);
     expect(rows[1]).toMatch(/,120.5$/);
+    // Fecha en hora de la tienda (las ventas se acaban de crear: son de hoy).
+    const date = rows[0].split(',')[1];
+    expect(date.slice(0, 10)).toBe(today);
+    expect(date).toHaveLength(16); // AAAA-MM-DD HH:mm
   });
 
   it('productos: respeta filtros, escapa comillas y comas y neutraliza fórmulas', async () => {
