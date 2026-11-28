@@ -35,6 +35,7 @@ Fuentes: [Render: servicios gratuitos](https://render.com/docs/free), [Render: d
    - `DATABASE_URL`: la URL **pooled** de Neon.
    - `DATABASE_URL_UNPOOLED`: la URL **directa** de Neon.
    - `SEED_ADMIN_PASSWORD`: la contraseña del admin de la demo (por ejemplo `Admin123!`, la que figura en el README).
+   - `OPENAI_API_KEY`: la clave de OpenAI para el asistente de IA. Es opcional: sin ella el asistente muestra "no disponible" y el resto funciona igual. Se pega solo aquí, nunca en el repo.
    - `JWT_SECRET` se genera solo.
 3. **Apply**. El build hace `npm ci`, compila el API, aplica las migraciones en Neon y, como la base está vacía, carga los datos de ejemplo (`SEED_ON_DEPLOY=true`). Los siguientes deploys no borran nada: el seed solo siembra una base vacía.
 4. Cuando quede **Live**, prueba `https://<tu-servicio>.onrender.com/api/health`: debe responder `{"status":"ok","database":"up"}`. Swagger queda en `/docs`.

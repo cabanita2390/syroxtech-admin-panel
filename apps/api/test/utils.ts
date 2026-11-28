@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -16,9 +16,14 @@ export interface TestContext {
   api: ReturnType<typeof authed>;
 }
 
-/** Levanta la misma app que main.ts (prefijo, pipes, filtro) sobre la base de pruebas limpia. */
-export async function createTestContext(): Promise<TestContext> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+/**
+ * Levanta la misma app que main.ts (prefijo, pipes, filtro) sobre la base de pruebas limpia.
+ * `configure` permite reemplazar providers (por ejemplo, el proveedor de IA por uno simulado).
+ */
+export async function createTestContext(
+  configure: (builder: TestingModuleBuilder) => TestingModuleBuilder = (builder) => builder,
+): Promise<TestContext> {
+  const moduleRef = await configure(Test.createTestingModule({ imports: [AppModule] })).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: false });
   configureApp(app);
   await app.init();

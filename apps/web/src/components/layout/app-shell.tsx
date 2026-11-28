@@ -1,10 +1,11 @@
 'use client';
 
-import { Menu } from 'lucide-react';
+import { Menu, Sparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { appConfig } from '@/config/app';
+import { AssistantPanel } from '@/features/assistant/assistant-panel';
 import { SidebarNav } from './app-sidebar';
 import { Breadcrumbs } from './breadcrumbs';
 import { DesktopSidebar } from './desktop-sidebar';
@@ -28,6 +29,7 @@ function useRevalidateOnBfcacheRestore() {
 /** Estructura del panel: sidebar (o drawer en móvil), topbar y contenido. */
 export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   useRevalidateOnBfcacheRestore();
 
   return (
@@ -52,10 +54,15 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
           <div className="min-w-0 flex-1">
             <Breadcrumbs />
           </div>
+          <Button variant="outline" size="sm" onClick={() => setAssistantOpen(true)}>
+            <Sparkles className="size-4" />
+            <span className="hidden sm:inline">Asistente</span>
+          </Button>
           <ThemeToggle />
           <UserMenu user={user} />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
+        <AssistantPanel open={assistantOpen} onOpenChange={setAssistantOpen} />
       </div>
     </div>
   );

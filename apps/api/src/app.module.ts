@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BrandsModule } from './modules/brands/brands.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
@@ -20,6 +21,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ProductsModule,
     SalesModule,
     DashboardModule,
+    AssistantModule,
   ],
   controllers: [HealthController],
 })

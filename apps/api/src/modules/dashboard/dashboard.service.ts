@@ -20,6 +20,15 @@ const startOfUtcDay = (date: Date) =>
 /** Las ventas canceladas no cuentan en ninguna métrica. */
 const notCancelled = { status: { not: SaleStatus.CANCELLED } } satisfies Prisma.SaleWhereInput;
 
+/** Rango de fechas [from, to) sobre la fecha de la venta; sin límites = todo el historial. */
+export interface DateRange {
+  from?: Date;
+  to?: Date;
+}
+
+const inRange = ({ from, to }: DateRange = {}): Prisma.SaleWhereInput =>
+  from || to ? { createdAt: { ...(from && { gte: from }), ...(to && { lt: to }) } } : {};
+
 @Injectable()
 export class DashboardService {
   constructor(
@@ -30,10 +39,10 @@ export class DashboardService {
   async summary(days: number): Promise<DashboardSummaryDto> {
     const periodStart = new Date(Date.now() - days * DAY_MS);
     const [period, allTime, recentSales, topProducts, daily] = await Promise.all([
-      this.metrics({ createdAt: { gte: periodStart } }),
-      this.metrics({}),
+      this.metrics({ from: periodStart }),
+      this.metrics(),
       this.sales.findRecent(RECENT_SALES),
-      this.topProducts(),
+      this.topProducts({ limit: TOP_PRODUCTS }),
       this.daily(periodStart),
     ]);
     return { periodDays: days, periodStart, period, allTime, recentSales, topProducts, daily };
@@ -72,8 +81,10 @@ export class DashboardService {
   /**
    * Ventas = no canceladas. Ingresos = solo las pagadas (una venta pendiente o con pago
    * fallido todavía no es dinero recibido). Ticket promedio = ingresos / ventas pagadas.
+   * Público: el asistente de IA usa las mismas reglas para cualquier rango.
    */
-  private async metrics(where: Prisma.SaleWhereInput): Promise<SalesMetricsDto> {
+  async metrics(range: DateRange = {}): Promise<SalesMetricsDto> {
+    const where = inRange(range);
     const [salesCount, paid] = await Promise.all([
       this.prisma.sale.count({ where: { ...where, ...notCancelled } }),
       this.prisma.sale.aggregate({
@@ -88,7 +99,7 @@ export class DashboardService {
   }
 
   /** Top por unidades (desde SaleItem, con el precio congelado de cada venta). */
-  private async topProducts(): Promise<TopProductDto[]> {
+  async topProducts({ from, to, limit }: DateRange & { limit: number }): Promise<TopProductDto[]> {
     const rows = await this.prisma.$queryRaw<
       {
         productId: string;
@@ -105,9 +116,11 @@ export class DashboardService {
       JOIN sales s ON s.id = si.sale_id
       JOIN products p ON p.id = si.product_id
       WHERE s.status <> 'CANCELLED'
+        ${from ? Prisma.sql`AND s.created_at >= ${from}` : Prisma.empty}
+        ${to ? Prisma.sql`AND s.created_at < ${to}` : Prisma.empty}
       GROUP BY p.id
       ORDER BY "unitsSold" DESC, revenue DESC, p.name
-      LIMIT ${TOP_PRODUCTS}
+      LIMIT ${limit}
     `);
     return rows.map((row) => ({ ...row, revenue: Number(row.revenue) }));
   }
