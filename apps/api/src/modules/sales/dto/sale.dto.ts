@@ -8,6 +8,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   Max,
@@ -15,7 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Trim } from '../../../common/dto/trim.js';
+import { Trim, TrimToNull } from '../../../common/dto/trim.js';
 import { PaymentMethod, PaymentStatus, SaleStatus } from '../../../generated/prisma/enums.js';
 
 export class SaleCustomerInputDto {
@@ -130,7 +131,65 @@ export class SaleItemDto {
   subtotal: number;
 }
 
+export class UpdateSaleStatusDto {
+  @ApiProperty({ enum: SaleStatus, description: 'Estado nuevo (debe ser una transición válida)' })
+  @IsEnum(SaleStatus, { message: 'Estado no válido' })
+  status: SaleStatus;
+
+  @ApiProperty({ required: false, nullable: true, maxLength: 500, example: 'Guía 123 de DHL' })
+  @TrimToNull()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500, { message: 'La nota admite hasta 500 caracteres' })
+  note?: string | null;
+}
+
+export class SaleStatusChangeUserDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'Administrador' })
+  name: string;
+}
+
+export class SaleStatusChangeDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ enum: SaleStatus })
+  fromStatus: SaleStatus;
+
+  @ApiProperty({ enum: SaleStatus })
+  toStatus: SaleStatus;
+
+  @ApiProperty({ nullable: true, type: String })
+  note: string | null;
+
+  @ApiProperty({
+    type: SaleStatusChangeUserDto,
+    nullable: true,
+    description: 'Quién hizo el cambio (null si el usuario ya no existe)',
+  })
+  user: SaleStatusChangeUserDto | null;
+
+  @ApiProperty()
+  createdAt: Date;
+}
+
 export class SaleDetailDto extends SaleDto {
   @ApiProperty({ type: [SaleItemDto] })
   items: SaleItemDto[];
+
+  @ApiProperty({
+    type: [SaleStatusChangeDto],
+    description: 'Cambios de estado, del más antiguo al más reciente',
+  })
+  history: SaleStatusChangeDto[];
+
+  @ApiProperty({
+    enum: SaleStatus,
+    isArray: true,
+    description: 'Estados a los que puede pasar ahora (vacío si el estado es final)',
+  })
+  allowedTransitions: SaleStatus[];
 }

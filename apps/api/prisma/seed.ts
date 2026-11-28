@@ -69,14 +69,49 @@ const daysAgo = (days: number, hour = 12) => {
 
 async function seedAdmin() {
   const passwordHash = await bcrypt.hash(admin.password, 10);
-  await prisma.user.upsert({
+  return prisma.user.upsert({
     where: { email: admin.email },
     update: { name: admin.name, passwordHash },
     create: { email: admin.email, name: admin.name, passwordHash },
   });
 }
 
+/**
+ * Historial de "Gestionar Orden" coherente con el estado sembrado: los pasos que llevan
+ * desde En Preparación hasta el estado actual, un día después de cada uno (nunca en el futuro).
+ */
+const STATUS_PATH: Record<SaleStatus, { status: SaleStatus; note: string | null }[]> = {
+  [SaleStatus.PREPARING]: [],
+  [SaleStatus.SHIPPED]: [{ status: SaleStatus.SHIPPED, note: 'Guía de envío generada' }],
+  [SaleStatus.DELIVERED]: [
+    { status: SaleStatus.SHIPPED, note: 'Guía de envío generada' },
+    { status: SaleStatus.DELIVERED, note: null },
+  ],
+  [SaleStatus.CANCELLED]: [
+    { status: SaleStatus.CANCELLED, note: 'Cancelada a pedido del cliente' },
+  ],
+};
+
+function statusHistory(status: SaleStatus, createdAt: Date, userId: string) {
+  let from: SaleStatus = SaleStatus.PREPARING;
+  return STATUS_PATH[status].map((step, index) => {
+    const at = new Date(
+      Math.min(createdAt.getTime() + (index + 1) * 24 * 3_600_000, Date.now() - 60_000),
+    );
+    const change = {
+      fromStatus: from,
+      toStatus: step.status,
+      note: step.note,
+      userId,
+      createdAt: at,
+    };
+    from = step.status;
+    return change;
+  });
+}
+
 async function clearBusinessData() {
+  await prisma.saleStatusChange.deleteMany();
   await prisma.saleItem.deleteMany();
   await prisma.sale.deleteMany();
   await prisma.customer.deleteMany();
@@ -232,7 +267,7 @@ async function seedCatalog() {
   await prisma.product.createMany({ data: products });
 }
 
-async function seedSales() {
+async function seedSales(adminId: string) {
   const customers = await Promise.all(
     [
       { name: 'Laura Martínez', email: 'laura.martinez@example.com' },
@@ -400,6 +435,7 @@ async function seedSales() {
         total,
         createdAt,
         items: { create: items },
+        statusChanges: { create: statusHistory(sale.status, createdAt, adminId) },
       },
     });
   }
@@ -416,14 +452,14 @@ async function hasBusinessData() {
 }
 
 async function main() {
-  await seedAdmin();
+  const adminUser = await seedAdmin();
   if (process.env.SEED_ONLY_IF_EMPTY === 'true' && (await hasBusinessData())) {
     console.log('Seed: la base ya tiene datos; solo se actualizó el usuario admin.');
     return;
   }
   await clearBusinessData();
   await seedCatalog();
-  await seedSales();
+  await seedSales(adminUser.id);
 
   const counts = {
     users: await prisma.user.count(),
@@ -433,6 +469,7 @@ async function main() {
     customers: await prisma.customer.count(),
     sales: await prisma.sale.count(),
     saleItems: await prisma.saleItem.count(),
+    saleStatusChanges: await prisma.saleStatusChange.count(),
   };
   console.log('Seed completado:', counts);
 }

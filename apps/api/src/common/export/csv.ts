@@ -33,12 +33,9 @@ export function toCsv<T>(columns: CsvColumn<T>[], rows: T[]): string {
   return `${UTF8_BOM}${lines.join('\r\n')}\r\n`;
 }
 
-/** Encabezados de descarga: `<nombre>-AAAA-MM-DD.csv`. */
-export function setCsvDownload(res: Response, baseName: string): void {
-  const date = new Date().toISOString().slice(0, 10);
+/** Encabezados de descarga: `<nombre>-AAAA-MM-DD.csv`, con el día de hoy del negocio. */
+export function setCsvDownload(res: Response, baseName: string, today: string): void {
+  const date = today;
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${baseName}-${date}.csv"`);
 }
-
-/** Fecha y hora en UTC sin segundos: `2026-11-27 14:05`. */
-export const csvDateTime = (date: Date) => date.toISOString().slice(0, 16).replace('T', ' ');

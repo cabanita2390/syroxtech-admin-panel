@@ -1,4 +1,5 @@
-import { type CsvColumn, csvDateTime } from '../../common/export/csv.js';
+import type { CsvColumn } from '../../common/export/csv.js';
+import type { BusinessCalendar } from '../../common/time/business-calendar.js';
 import type { ProductGender, ProductStatus } from '../../generated/prisma/enums.js';
 import type { ProductDto } from './dto/product.dto.js';
 
@@ -11,7 +12,7 @@ const GENDER: Record<ProductGender, string> = {
 const STATUS: Record<ProductStatus, string> = { ACTIVE: 'Activo', INACTIVE: 'Inactivo' };
 
 /** Columnas del CSV de productos (mismos textos que el panel). */
-export const PRODUCTS_CSV: CsvColumn<ProductDto>[] = [
+export const productsCsvColumns = (calendar: BusinessCalendar): CsvColumn<ProductDto>[] => [
   { header: 'Nombre', value: (p) => p.name },
   { header: 'Descripción', value: (p) => p.description },
   { header: 'Marca', value: (p) => p.brand.name },
@@ -20,5 +21,5 @@ export const PRODUCTS_CSV: CsvColumn<ProductDto>[] = [
   { header: 'Precio', value: (p) => p.price },
   { header: 'Estado', value: (p) => STATUS[p.status] },
   { header: 'URL de imagen', value: (p) => p.imageUrl },
-  { header: 'Creado (UTC)', value: (p) => csvDateTime(p.createdAt) },
+  { header: 'Creado', value: (p) => calendar.formatDateTime(p.createdAt) },
 ];

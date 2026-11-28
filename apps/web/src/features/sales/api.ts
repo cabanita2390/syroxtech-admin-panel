@@ -1,6 +1,8 @@
 'use client';
 
 import type { StatusMap } from '@/components/data-table';
+import { useApiMutation } from '@/hooks/use-api-mutation';
+import { api } from '@/lib/api/client';
 import { createResource } from '@/lib/api/resource';
 
 export type SaleStatus = 'PREPARING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
@@ -29,9 +31,28 @@ export interface SaleItem {
   subtotal: number;
 }
 
-/** `GET /sales/:id`: la venta con sus ítems. */
+/** Un cambio de estado de "Gestionar Orden". */
+export interface SaleStatusChange {
+  id: string;
+  fromStatus: SaleStatus;
+  toStatus: SaleStatus;
+  note: string | null;
+  /** `null` si el usuario que hizo el cambio ya no existe. */
+  user: { id: string; name: string } | null;
+  createdAt: string;
+}
+
+/** `GET /sales/:id`: la venta con sus ítems, su historial y los estados a los que puede pasar. */
 export interface SaleDetail extends Sale {
   items: SaleItem[];
+  history: SaleStatusChange[];
+  /** Lo decide el API (única fuente de las reglas); vacío si el estado es final. */
+  allowedTransitions: SaleStatus[];
+}
+
+export interface SaleStatusInput {
+  status: SaleStatus;
+  note?: string | null;
 }
 
 export interface SaleInput {
@@ -65,3 +86,17 @@ export const sales = createResource<Sale, SaleInput, SaleDetail>({
   label: 'Venta',
   feminine: true,
 });
+
+/**
+ * "Gestionar Orden": `PATCH /sales/:id/status`. Invalida todo lo de ventas (listado,
+ * detalle e Inicio, cuyas métricas excluyen las canceladas).
+ */
+export function useUpdateSaleStatus() {
+  return useApiMutation({
+    mutationFn: ({ id, input }: { id: string; input: SaleStatusInput }) =>
+      api.patch<SaleDetail>(`/sales/${id}/status`, input),
+    successMessage: (sale: SaleDetail) =>
+      `Estado actualizado a "${SALE_STATUS[sale.status].label}"`,
+    invalidate: [sales.keys.all],
+  });
+}

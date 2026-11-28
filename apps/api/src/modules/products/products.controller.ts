@@ -27,7 +27,8 @@ import {
 import type { Response } from 'express';
 import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js';
 import { setCsvDownload, toCsv } from '../../common/export/csv.js';
-import { PRODUCTS_CSV } from './products.csv.js';
+import { BusinessCalendarService } from '../../common/time/business-calendar.js';
+import { productsCsvColumns } from './products.csv.js';
 import { ProductsService } from './products.service.js';
 import {
   CreateProductDto,
@@ -40,7 +41,10 @@ import {
 @ApiBearerAuth()
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(
+    private readonly products: ProductsService,
+    private readonly calendar: BusinessCalendarService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -63,8 +67,8 @@ export class ProductsController {
   @ApiProduces('text/csv')
   @ApiOkResponse({ description: 'Archivo productos-AAAA-MM-DD.csv' })
   async export(@Query() query: ProductListQueryDto, @Res({ passthrough: true }) res: Response) {
-    setCsvDownload(res, 'productos');
-    return toCsv(PRODUCTS_CSV, await this.products.findForExport(query));
+    setCsvDownload(res, 'productos', this.calendar.today());
+    return toCsv(productsCsvColumns(this.calendar), await this.products.findForExport(query));
   }
 
   @Get(':id')
