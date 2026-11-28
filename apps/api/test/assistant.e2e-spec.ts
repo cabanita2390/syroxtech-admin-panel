@@ -8,13 +8,15 @@ import {
   type LlmProvider,
   type LlmRunInput,
 } from '../src/modules/assistant/llm/llm-provider.js';
-import { validateEnv } from '../src/config/env.js';
+import { BusinessCalendar } from '../src/common/time/business-calendar.js';
+import { DEFAULT_BUSINESS_TIMEZONE, validateEnv } from '../src/config/env.js';
 import { createTestContext, type TestContext } from './utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-const today = isoDay(new Date());
-const daysAgo = (days: number) => isoDay(new Date(Date.now() - days * DAY_MS));
+/** Mismo calendario que el API (zona por defecto): "hoy" es el día de la tienda, no el UTC. */
+const calendar = new BusinessCalendar(DEFAULT_BUSINESS_TIMEZONE);
+const today = calendar.today();
+const daysAgo = (days: number) => calendar.addDays(today, -days);
 
 /**
  * Proveedor simulado: el mensaje del usuario es un "guion" JSON con las herramientas a
@@ -248,7 +250,7 @@ describe('Asistente de IA (e2e)', () => {
         error: 'desde debe tener el formato YYYY-MM-DD',
       });
       expect(await run('no_existe', {})).toEqual({ error: 'Herramienta desconocida: no_existe' });
-      expect(() => parsePeriod(today, daysAgo(1))).toThrow(/posterior/);
+      expect(() => parsePeriod(today, daysAgo(1), calendar)).toThrow(/posterior/);
     });
   });
 

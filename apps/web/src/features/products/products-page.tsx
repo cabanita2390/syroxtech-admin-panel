@@ -3,7 +3,7 @@
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { DataTable, RowActions, useTableState } from '@/components/data-table';
+import { DataTable, ExportButton, RowActions, useTableState } from '@/components/data-table';
 import { ConfirmDialog } from '@/components/dialogs/confirm-dialog';
 import { PageCard, PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
@@ -28,11 +28,14 @@ export function ProductsPage() {
       <PageHeader
         title="Productos"
         actions={
-          <Button asChild>
-            <Link href={withReturnTo('/productos/new')}>
-              <Plus className="size-4" /> Nuevo Producto
-            </Link>
-          </Button>
+          <>
+            <ExportButton path="/products/export" params={table.params} fileName="productos.csv" />
+            <Button asChild>
+              <Link href={withReturnTo('/productos/new')}>
+                <Plus className="size-4" /> Nuevo Producto
+              </Link>
+            </Button>
+          </>
         }
       />
       <PageCard>

@@ -4,7 +4,7 @@ import type { ListParams } from './types';
 /** Todas las llamadas del navegador pasan por el BFF de Next, que agrega el token desde la cookie. */
 const BFF_PREFIX = '/api/proxy';
 
-export function toQueryString(params: ListParams): string {
+export function toQueryString(params: Partial<ListParams>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== '') search.set(key, String(value));

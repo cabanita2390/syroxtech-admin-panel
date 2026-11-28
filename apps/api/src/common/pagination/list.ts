@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { MAX_EXPORT_ROWS } from '../export/csv.js';
 import type { ListQueryDto, SortOrder } from '../dto/list-query.dto.js';
 import type { Paginated } from '../dto/paginated-response.dto.js';
 
@@ -57,6 +58,17 @@ export async function paginate<TRow, TOut, TOrderBy>(
       totalPages: Math.ceil(total / query.pageSize),
     },
   };
+}
+
+/**
+ * Mismo orden (y la misma lista blanca de `sortBy`) que el listado, sin paginar:
+ * la exportación respeta la búsqueda, los filtros y el orden que el usuario ve.
+ */
+export function buildExportArgs<TOrderBy>(
+  query: ListQueryDto,
+  spec: ListSpec<TOrderBy>,
+): { orderBy: TOrderBy[]; take: number } {
+  return { orderBy: buildListArgs(query, spec).orderBy, take: MAX_EXPORT_ROWS };
 }
 
 /** Filtro `contains` sin distinguir mayúsculas, o `undefined` si no hay búsqueda. */

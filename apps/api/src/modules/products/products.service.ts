@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Paginated } from '../../common/dto/paginated-response.dto.js';
-import { containsInsensitive, type ListSpec, paginate } from '../../common/pagination/list.js';
+import {
+  buildExportArgs,
+  containsInsensitive,
+  type ListSpec,
+  paginate,
+} from '../../common/pagination/list.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
@@ -53,13 +58,18 @@ const toDto = (product: ProductRow): ProductDto => ({
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(query: ProductListQueryDto): Promise<Paginated<ProductDto>> {
-    const where: Prisma.ProductWhereInput = {
+  /** Búsqueda y filtros (comunes al listado y a la exportación). */
+  private where(query: ProductListQueryDto): Prisma.ProductWhereInput {
+    return {
       name: containsInsensitive(query.search),
       status: query.status,
       brandId: query.brandId,
       categoryId: query.categoryId,
     };
+  }
+
+  findAll(query: ProductListQueryDto): Promise<Paginated<ProductDto>> {
+    const where = this.where(query);
     return paginate(
       query,
       LIST_SPEC,
@@ -70,6 +80,16 @@ export class ProductsService {
         ]),
       toDto,
     );
+  }
+
+  /** Todos los productos que coinciden con la búsqueda y los filtros, en el orden del listado. */
+  async findForExport(query: ProductListQueryDto): Promise<ProductDto[]> {
+    const rows = await this.prisma.product.findMany({
+      where: this.where(query),
+      select,
+      ...buildExportArgs(query, LIST_SPEC),
+    });
+    return rows.map(toDto);
   }
 
   async findOne(id: string): Promise<ProductDto> {

@@ -29,11 +29,12 @@ La idea central: **agregar un CRUD nuevo es declarar configuración, no copiar p
 ## Qué incluye
 
 - **Login** con JWT en cookie httpOnly y rutas protegidas.
-- **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales; ventas recientes (con enlace a su detalle) y productos más vendidos.
+- **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales, **gráfico de ingresos por día**, ventas recientes (con enlace a su detalle) y productos más vendidos.
 - **Categorías** (jerárquicas, con padre y posición), **Marcas** y **Productos**: CRUD completo. Eliminar algo en uso se bloquea con un mensaje claro (409).
 - **Ventas**: listado real y **"Generar Venta"** con varios ítems. El total lo calcula el servidor y el precio queda congelado en cada ítem. Incluye un detalle de solo lectura.
 - **Asistente de IA** para el dueño de la tienda: responde con los datos reales (ventas, productos, clientes) y **propone** productos o ventas que el usuario revisa y confirma. Ver [Asistente de IA](#asistente-de-ia).
 - En todas las tablas: búsqueda, orden y paginación **del lado del servidor**, con el estado en la URL.
+- **Exportar a CSV** desde Ventas y Productos, con la búsqueda, los filtros y el orden actuales (abre bien en Excel).
 - Marca blanca (nombre, locale y moneda por variables de entorno), modo oscuro, sidebar que se expande al pasar el mouse y aviso de cookies con página `/privacidad`.
 - Docker Compose completo, Swagger, tests e2e del API (Vitest + Supertest) y del panel (Playwright), y CI en GitHub Actions.
 
@@ -95,11 +96,11 @@ npm run dev:web                             # http://localhost:3000 (en otra ter
 
 Cada `.env.example` documenta todas las variables que el código lee realmente.
 
-| Archivo                  | Variables principales                                                                                                                                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `NEXT_PUBLIC_*`, `COOKIE_SECURE`                                                                                                                             |
-| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*`, `STORE_NAME` (igual a `NEXT_PUBLIC_APP_NAME`), `OPENAI_API_KEY` y `ASSISTANT_*` |
-| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`                                                                                            |
+| Archivo                  | Variables principales                                                                                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `BUSINESS_TIMEZONE`, `OPENAI_API_KEY`, `NEXT_PUBLIC_*` (`NEXT_PUBLIC_APP_NAME` también da `STORE_NAME`), `COOKIE_SECURE`                                                          |
+| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*`, `STORE_NAME` (igual a `NEXT_PUBLIC_APP_NAME`), `BUSINESS_TIMEZONE`, `OPENAI_API_KEY` y `ASSISTANT_*` |
+| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`                                                                                                                 |
 
 Las del panel se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
 
@@ -226,6 +227,7 @@ flowchart LR
 | `RowActions`, `StatusBadge`, celdas    | Acciones por fila (ver, editar, eliminar) e insignias por enum (`StatusMap`). Celdas de avatar, miniatura, monto y código.                                                                                    |
 | `Form` + campos                        | Text, Textarea, Number, Money, Select, Combobox (búsqueda remota) y Checkbox. `FieldArray` para ítems dinámicos. Todo con react-hook-form y Zod, y los errores del API (`details[]`) se muestran en su campo. |
 | `FormDialog`                           | Un mismo diálogo para crear y editar: solo cambian el título, los valores iniciales y `onSubmit`.                                                                                                             |
+| `ExportButton`                         | "Exportar CSV" para cualquier listado: recibe el endpoint y el estado de la tabla, y descarga el archivo con el nombre que propone el API.                                                                    |
 | `ConfirmDialog`                        | Confirmación que muestra el error del API (por ejemplo el 409) sin cerrarse.                                                                                                                                  |
 | `DetailDialog`, `InfoCard`, `StatCard` | Detalle de solo lectura con estados de carga y error, bloques etiqueta/valor y tarjetas de métricas.                                                                                                          |
 | `createResource`                       | Por recurso: endpoints tipados, claves de caché y hooks (`useList`, `useOne`, `useCreate`, `useUpdate`, `useRemove`) con toasts e invalidación de caché.                                                      |
@@ -267,7 +269,7 @@ Panel (Sheet) ──▶ BFF Next ──▶ POST /api/assistant/chat ──▶ As
 - **Costo medido**: unos 2.500 a 4.500 tokens de entrada y ~150 de salida por mensaje, es decir unos **US$0.0004**: unos 2.500 mensajes por dólar.
 - **Marca blanca**: el asistente conoce el nombre de la tienda por `STORE_NAME`, que debe coincidir con `NEXT_PUBLIC_APP_NAME` de la web (en Docker Compose salen de la misma variable). Así nunca dice un nombre distinto del que muestra el panel.
 - **Sin clave** (`OPENAI_API_KEY` vacía, como en el CI): el asistente responde "no disponible" y el resto del panel funciona igual.
-- Las fechas de los períodos se interpretan en UTC.
+- "Hoy", "este mes" y los demás períodos se interpretan en la zona horaria del negocio (`BUSINESS_TIMEZONE`), igual que el dashboard. El cupo diario de mensajes se reinicia a medianoche UTC.
 
 **Por qué function calling y no texto a SQL**:
 
@@ -280,7 +282,7 @@ Panel (Sheet) ──▶ BFF Next ──▶ POST /api/assistant/chat ──▶ As
 - La IA puede equivocarse con un precio o con un producto. Crear una venta o un producto tiene consecuencias reales.
 - El usuario ve el formulario prellenado, corrige lo que haga falta y decide. Así quedan la seguridad, el control y la trazabilidad, y se reutilizan las mismas validaciones de siempre.
 
-**Mejoras futuras del asistente**: respuestas en streaming, conversaciones guardadas, límites en Redis o en la base (hoy en memoria, suficiente para una instancia), zona horaria por tienda y más herramientas (por ejemplo, cambiar el estado de una orden, también con aprobación).
+**Mejoras futuras del asistente**: respuestas en streaming, conversaciones guardadas, límites en Redis o en la base (hoy en memoria, suficiente para una instancia) y más herramientas (por ejemplo, cambiar el estado de una orden, también con aprobación).
 
 ## Decisiones técnicas
 
@@ -370,6 +372,9 @@ Cada decisión con su porqué.
 - **El total de la venta lo calcula el servidor**, en una transacción, con el precio vigente, que queda congelado en `SaleItem.unitPrice`. El total que muestra el formulario es solo informativo.
 - **Búsqueda, orden y paginación en el servidor**, con un formato de respuesta común: escala con miles de registros y el `DataTable` es el mismo para todos los recursos.
 - **Eliminar algo en uso se bloquea con un 409 y un mensaje claro**, sin borrados en cascada.
+- **El CSV se genera en el servidor** (`GET /sales/export`, `GET /products/export`), no en el navegador. El navegador solo tiene la página visible; el servidor exporta _todas_ las filas que coinciden, reutilizando el mismo filtro y la misma lista blanca de orden que el listado (una sola fuente de verdad). Tiene un tope de 10.000 filas. El archivo va en UTF-8 con BOM para que Excel muestre bien los acentos, y los textos que empiezan con `=`, `+`, `-` o `@` se neutralizan para evitar la inyección de fórmulas. Se descartó generar `.xlsx`: suma una dependencia pesada y el CSV ya abre en Excel.
+- **Los días se cuentan en la zona horaria del negocio** (`BUSINESS_TIMEZONE`, por defecto `America/Mexico_City`, coherente con `es-MX`/`MXN`). Las fechas se guardan en UTC, pero una venta a las 11:30 p. m. en Bogotá es de ese día aunque en UTC ya sea el siguiente. "Hoy", los "últimos 30 días" (30 días de calendario, hoy incluido), los días del gráfico y los períodos del asistente ("este mes", "ayer") salen de un único helper (`BusinessCalendar`), así no hay dos lógicas que se contradigan. Cada cliente (MX, CO, PE, CL, AR) pone su zona sin tocar código.
+- **El gráfico de Inicio usa los mismos filtros que las tarjetas** (sin canceladas e ingresos solo de ventas pagadas), así que la suma de las barras coincide exactamente con "Ingresos". Los días sin ventas van en 0. Son barras y no una curva porque una curva suavizada inventa valores entre días con pocas ventas. Usa el componente de gráficos de shadcn (Recharts) y toma los colores de variables CSS, así que respeta el modo oscuro.
 - **Unicidad de las marcas sin distinguir mayúsculas**, validada en el servicio y garantizada por un índice único sobre `lower(name)`, que cubre las escrituras simultáneas.
 
 ## Mejoras futuras
@@ -379,4 +384,4 @@ Cada decisión con su porqué.
 - **Gestionar Orden** completo: cambio de estado con historial y auditoría por usuario.
 - **Roles y permisos**, varios usuarios y recuperación de contraseña.
 - **i18n** de la interfaz (los textos ya están centralizados por módulo) y CRUD de clientes.
-- Filtros avanzados, importación por CSV y exportación de reportes.
+- Filtros avanzados, importación por CSV y reportes programados.

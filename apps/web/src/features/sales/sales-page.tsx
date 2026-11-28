@@ -2,7 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { DataTable, RowActions, useTableState } from '@/components/data-table';
+import { DataTable, ExportButton, RowActions, useTableState } from '@/components/data-table';
 import { PageCard, PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { useSearchParam } from '@/hooks/use-search-param';
@@ -27,9 +27,12 @@ export function SalesPage() {
       <PageHeader
         title="Ventas"
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus className="size-4" /> Generar Venta
-          </Button>
+          <>
+            <ExportButton path="/sales/export" params={table.params} fileName="ventas.csv" />
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="size-4" /> Generar Venta
+            </Button>
+          </>
         }
       />
       <PageCard>

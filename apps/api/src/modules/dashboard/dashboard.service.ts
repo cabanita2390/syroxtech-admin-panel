@@ -1,12 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SaleStatus } from '../../generated/prisma/client.js';
+import {
+  type BusinessRange,
+  BusinessCalendarService,
+} from '../../common/time/business-calendar.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesService } from '../sales/sales.service.js';
-import type { DashboardSummaryDto, SalesMetricsDto, TopProductDto } from './dto/dashboard.dto.js';
+import type {
+  DailySalesDto,
+  DashboardSummaryDto,
+  SalesMetricsDto,
+  TopProductDto,
+} from './dto/dashboard.dto.js';
 
 const RECENT_SALES = 5;
 const TOP_PRODUCTS = 5;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Las ventas canceladas no cuentan en ninguna métrica. */
 const notCancelled = { status: { not: SaleStatus.CANCELLED } } satisfies Prisma.SaleWhereInput;
@@ -25,24 +33,62 @@ export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sales: SalesService,
+    private readonly calendar: BusinessCalendarService,
   ) {}
 
+  /**
+   * Resumen de los últimos `days` días de calendario del negocio (hoy incluido, en
+   * `BUSINESS_TIMEZONE`): métricas, ventas recientes, top de productos y la serie diaria.
+   */
   async summary(days: number): Promise<DashboardSummaryDto> {
-    const periodStart = new Date(Date.now() - days * DAY_MS);
-    const [period, allTime, recentSales, topProducts] = await Promise.all([
-      this.metrics({ from: periodStart }),
+    const range = this.calendar.lastDays(days);
+    const [period, allTime, recentSales, topProducts, daily] = await Promise.all([
+      this.metrics({ from: range.from }),
       this.metrics(),
       this.sales.findRecent(RECENT_SALES),
       this.topProducts({ limit: TOP_PRODUCTS }),
+      this.daily(range),
     ]);
-    return { periodDays: days, periodStart, period, allTime, recentSales, topProducts };
+    return {
+      periodDays: days,
+      periodStart: range.from,
+      period,
+      allTime,
+      recentSales,
+      topProducts,
+      daily,
+    };
   }
 
   /**
-   * Ventas = no canceladas. Ingresos = solo las pagadas (una venta pendiente o con pago
-   * fallido todavía no es dinero recibido). Ticket promedio = ingresos / ventas pagadas.
-   * Público: el asistente de IA usa las mismas reglas para cualquier rango.
+   * Serie diaria con el mismo filtro que las métricas del período (sin canceladas;
+   * ingresos solo de ventas pagadas), agrupada por día **de la zona del negocio**: una
+   * venta a las 23:30 hora local cuenta ese día aunque en UTC ya sea el siguiente. Así el
+   * gráfico suma exactamente lo que muestran las tarjetas. Los días sin ventas van en 0.
    */
+  private async daily(range: BusinessRange): Promise<DailySalesDto[]> {
+    // created_at es UTC sin zona: se pasa a hora local antes de tomar el día.
+    const rows = await this.prisma.$queryRaw<
+      { date: string; salesCount: number; revenue: Prisma.Decimal | null }[]
+    >(Prisma.sql`
+      SELECT to_char((s.created_at AT TIME ZONE 'UTC') AT TIME ZONE ${this.calendar.timeZone}, 'YYYY-MM-DD') AS date,
+             COUNT(*)::int AS "salesCount",
+             SUM(s.total) FILTER (WHERE s.payment_status = 'PAID') AS revenue
+      FROM sales s
+      WHERE s.status <> 'CANCELLED' AND s.created_at >= ${range.from}
+      GROUP BY 1
+    `);
+    const byDay = new Map(rows.map((row) => [row.date, row]));
+    return this.calendar.daysBetween(range.desde, range.hasta).map((date) => {
+      const row = byDay.get(date);
+      return {
+        date,
+        salesCount: row?.salesCount ?? 0,
+        revenue: row?.revenue ? Number(row.revenue) : 0,
+      };
+    });
+  }
+
   async metrics(range: DateRange = {}): Promise<SalesMetricsDto> {
     const where = inRange(range);
     const [salesCount, paid] = await Promise.all([
