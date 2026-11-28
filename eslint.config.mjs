@@ -45,6 +45,18 @@ export default tseslint.config(
     settings: { next: { rootDir: path.join(import.meta.dirname, 'apps/web') } },
   },
   {
+    // Componente generado por shadcn (`npx shadcn add chart`): Recharts tipa el payload del
+    // tooltip como any. Se mantiene igual al original para poder actualizarlo con el CLI.
+    files: ['apps/web/src/components/ui/chart.tsx'],
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/restrict-template-expressions': 'off',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
+    },
+  },
+  {
     // supertest tipa res.body como any: en los tests se valida con expect, no con tipos.
     files: ['**/test/**/*.ts', '**/*.spec.ts', '**/*.test.ts', '**/*.test.tsx'],
     rules: {

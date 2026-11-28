@@ -15,6 +15,17 @@ const shortDate = new Intl.DateTimeFormat(appConfig.locale, {
   year: '2-digit',
 });
 
+/** Días UTC del API (`YYYY-MM-DD`): se formatean en UTC para que no se corran de fecha. */
+const dayMonth = new Intl.DateTimeFormat(appConfig.locale, {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+const dayMonthYear = new Intl.DateTimeFormat(appConfig.locale, {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+});
+
 const dateTime = new Intl.DateTimeFormat(appConfig.locale, {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -33,6 +44,11 @@ export const currencySymbol =
     .find((part) => part.type === 'currency')?.value ?? appConfig.currency;
 export const formatShortDate = (value: string | Date) => shortDate.format(new Date(value));
 export const formatDateTime = (value: string | Date) => dateTime.format(new Date(value));
+/** "27 nov" para un día `YYYY-MM-DD` (ejes de gráficos). */
+export const formatDayMonth = (isoDay: string) => dayMonth.format(new Date(`${isoDay}T00:00:00Z`));
+/** "27 de noviembre de 2026" para un día `YYYY-MM-DD`. */
+export const formatLongDay = (isoDay: string) =>
+  dayMonthYear.format(new Date(`${isoDay}T00:00:00Z`));
 
 /** Iniciales para avatares: "Laura Martínez" → "LM". */
 export function initials(name: string): string {
