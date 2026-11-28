@@ -61,7 +61,7 @@ Si el repo es privado, Render pide autorizar su GitHub App con acceso a ese repo
 
 Las `NEXT_PUBLIC_*` se incrustan al compilar: si las cambias, vuelve a desplegar.
 
-## 4. Checklist antes de la entrevista
+## 4. Checklist antes de una demo
 
 - [ ] Abre `https://<tu-servicio>.onrender.com/api/health` unos 2 minutos antes, para despertar el API.
 - [ ] Entra a la web, genera una venta y revisa que aparezca en Ventas y en el Inicio.
