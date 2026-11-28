@@ -15,8 +15,13 @@ export interface Env {
   JWT_EXPIRES_IN: string;
   /** Sin clave el asistente responde 503 con un mensaje claro y el resto del API funciona igual. */
   OPENAI_API_KEY?: string;
-  /** Nombre de la tienda que usa el asistente (marca blanca, como NEXT_PUBLIC_APP_NAME en la web). */
-  APP_NAME: string;
+  /**
+   * Nombre de la tienda (marca blanca) que usa el asistente. Debe coincidir con
+   * NEXT_PUBLIC_APP_NAME de la web: es el nombre que el usuario ve en el panel.
+   */
+  STORE_NAME: string;
+  /** true si STORE_NAME no se configuró y se usa el valor genérico (se avisa al arrancar). */
+  STORE_NAME_IS_DEFAULT: boolean;
   ASSISTANT_MODEL: string;
   /** Mensajes por usuario y por día (UTC) y por minuto: la demo es pública y el saldo, limitado. */
   ASSISTANT_DAILY_LIMIT: number;
@@ -29,6 +34,9 @@ export interface Env {
    */
   BUSINESS_TIMEZONE: string;
 }
+
+/** Nombre genérico si no se configura STORE_NAME (se avisa al arrancar). */
+export const DEFAULT_STORE_NAME = 'Mi tienda';
 
 const DURATION_PATTERN = /^\d+(ms|s|m|h|d|w|y)?$/;
 
@@ -69,6 +77,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('BUSINESS_TIMEZONE debe ser una zona IANA, por ejemplo America/Mexico_City');
   }
 
+  const storeName = read('STORE_NAME');
+  if (storeName !== undefined && storeName.length > 60) {
+    errors.push('STORE_NAME admite hasta 60 caracteres');
+  }
+
   const corsOrigin = (read('CORS_ORIGIN') ?? 'http://localhost:3000')
     .split(',')
     .map((origin) => origin.trim())
@@ -85,7 +98,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     JWT_SECRET: jwtSecret!,
     JWT_EXPIRES_IN: jwtExpiresIn,
     OPENAI_API_KEY: read('OPENAI_API_KEY'),
-    APP_NAME: read('APP_NAME') ?? 'Mi tienda',
+    STORE_NAME: storeName ?? DEFAULT_STORE_NAME,
+    STORE_NAME_IS_DEFAULT: storeName === undefined,
     ASSISTANT_MODEL: read('ASSISTANT_MODEL') ?? 'gpt-6-luna',
     ASSISTANT_DAILY_LIMIT: assistantDailyLimit,
     ASSISTANT_PER_MINUTE_LIMIT: assistantPerMinuteLimit,

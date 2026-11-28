@@ -9,7 +9,7 @@ import {
   type LlmRunInput,
 } from '../src/modules/assistant/llm/llm-provider.js';
 import { BusinessCalendar } from '../src/common/time/business-calendar.js';
-import { DEFAULT_BUSINESS_TIMEZONE } from '../src/config/env.js';
+import { DEFAULT_BUSINESS_TIMEZONE, validateEnv } from '../src/config/env.js';
 import { createTestContext, type TestContext } from './utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -286,6 +286,10 @@ describe('Asistente de IA (e2e)', () => {
       expect(body.proposals).toEqual([]);
       expect(body.usage).toEqual({ remainingToday: 19, dailyLimit: 20 });
       expect(provider.lastInput?.system).toContain(`Hoy es ${today}`);
+      // El nombre de la marca blanca (STORE_NAME) llega al prompt como nombre de la tienda.
+      expect(provider.lastInput?.system).toContain(
+        'Eres el asistente del panel de administración de "Tienda E2E"',
+      );
       expect(provider.lastInput?.tools.map((t) => t.name)).toContain('proponer_venta');
       expect(provider.lastInput?.messages).toHaveLength(3);
     });
@@ -423,6 +427,19 @@ describe('Asistente de IA (e2e)', () => {
       const res = await chat([]).expect(429);
       expect((res.body as { message: string }).message).toMatch(/Espera un minuto/);
     });
+  });
+
+  it('STORE_NAME: valor por defecto marcado y largo máximo validado al arrancar', () => {
+    const base = { DATABASE_URL: 'postgresql://x', JWT_SECRET: 'x'.repeat(32) };
+    expect(validateEnv(base)).toMatchObject({
+      STORE_NAME: 'Mi tienda',
+      STORE_NAME_IS_DEFAULT: true,
+    });
+    expect(validateEnv({ ...base, STORE_NAME: ' Tennis Star ' })).toMatchObject({
+      STORE_NAME: 'Tennis Star',
+      STORE_NAME_IS_DEFAULT: false,
+    });
+    expect(() => validateEnv({ ...base, STORE_NAME: 'x'.repeat(61) })).toThrow(/STORE_NAME/);
   });
 
   it('límite diario por usuario (se reinicia al cambiar el día UTC)', () => {

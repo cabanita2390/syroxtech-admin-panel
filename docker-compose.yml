@@ -60,7 +60,8 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
       # Asistente de IA: opcional. Sin clave responde "no disponible" y el resto funciona igual.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Tennis Star}
+      # Mismo valor que NEXT_PUBLIC_APP_NAME de la web: una sola variable, no se desincronizan.
+      STORE_NAME: ${NEXT_PUBLIC_APP_NAME:-Tennis Star}
       # Zona horaria del negocio: "hoy", los días del gráfico y los períodos del dashboard.
       BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-America/Mexico_City}
     ports:

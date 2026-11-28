@@ -28,7 +28,7 @@ const MAX_PROPOSALS = 3;
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
   private readonly maxOutputTokens: number;
-  private readonly appName: string;
+  private readonly storeName: string;
 
   constructor(
     @Inject(LLM_PROVIDER) private readonly provider: LlmProvider | null,
@@ -38,7 +38,12 @@ export class AssistantService {
     config: ConfigService<Env, true>,
   ) {
     this.maxOutputTokens = config.get('ASSISTANT_MAX_OUTPUT_TOKENS', { infer: true });
-    this.appName = config.get('APP_NAME', { infer: true });
+    this.storeName = config.get('STORE_NAME', { infer: true });
+    if (config.get('STORE_NAME_IS_DEFAULT', { infer: true })) {
+      this.logger.warn(
+        `STORE_NAME no está definida: el asistente llamará a la tienda "${this.storeName}". Configúrala con el mismo valor que NEXT_PUBLIC_APP_NAME.`,
+      );
+    }
   }
 
   status(userId: string): AssistantStatusDto {
@@ -60,7 +65,7 @@ export class AssistantService {
     const started = Date.now();
     try {
       const result = await this.provider.run({
-        system: buildSystemPrompt(this.appName, this.calendar.today(), this.calendar.timeZone),
+        system: buildSystemPrompt(this.storeName, this.calendar.today(), this.calendar.timeZone),
         messages: dto.messages.slice(-HISTORY_TURNS),
         tools: this.tools.definitions,
         executeTool: (call) => this.tools.execute(call.name, call.arguments, ctx),
