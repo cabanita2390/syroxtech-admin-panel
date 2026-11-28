@@ -188,6 +188,60 @@ describe('Asistente de IA (e2e)', () => {
       });
     });
 
+    it('resumen_catalogo: totales, activos e inactivos, agrupaciones y precios de los activos', async () => {
+      expect(await run('resumen_catalogo', {})).toEqual({
+        productos: { total: 3, activos: 2, inactivos: 1 },
+        porCategoria: [{ categoria: 'Categoría IA', total: 3, activos: 2 }],
+        porMarca: [{ marca: 'Marca IA', total: 3, activos: 2 }],
+        porGenero: [{ genero: 'UNISEX', total: 3 }],
+        preciosDeActivos: {
+          minimo: 40,
+          maximo: 100,
+          promedio: 70,
+          masBarato: { nombre: 'Sandalia IA', precio: 40 },
+          masCaro: { nombre: 'Runner IA', precio: 100 }, // Retro IA ($80) está inactivo
+        },
+      });
+    });
+
+    it('resumen_clientes: compradores, nuevos y recurrentes del período (sin canceladas)', async () => {
+      expect(await run('resumen_clientes', { desde: null, hasta: null })).toEqual({
+        periodo: { desde: daysAgo(29), hasta: today },
+        clientesRegistrados: 3,
+        compraronEnElPeriodo: 3,
+        nuevos: 2, // caro ya había comprado hace 60 días
+        repitieronCompra: 1, // ana
+      });
+    });
+
+    it('ultimas_ventas: recientes, filtro por estado y conteo por estado', async () => {
+      const latest = await run('ultimas_ventas', { estado: null, limite: 2 });
+      expect(latest.conteoPorEstado).toEqual({
+        PREPARING: 5,
+        SHIPPED: 0,
+        DELIVERED: 0,
+        CANCELLED: 1,
+      });
+      expect(latest.ventas).toHaveLength(2);
+      expect((latest.ventas as { orden: string }[])[0].orden).toMatch(/^[0-9A-F]{8}$/);
+
+      const cancelled = await run('ultimas_ventas', { estado: 'CANCELLED', limite: null });
+      expect(cancelled.ventas).toEqual([
+        expect.objectContaining({ email: 'beto@example.com', estado: 'CANCELLED', total: 900 }),
+      ]);
+      expect(await run('ultimas_ventas', { estado: 'PERDIDA', limite: null })).toEqual({
+        error: 'estado debe ser uno de: PREPARING, SHIPPED, DELIVERED, CANCELLED',
+      });
+    });
+
+    it('ventas_por_marca_y_categoria: unidades sin canceladas e ingresos solo pagados', async () => {
+      expect(await run('ventas_por_marca_y_categoria', { desde: null, hasta: null })).toEqual({
+        periodo: { desde: daysAgo(29), hasta: today },
+        porMarca: [{ marca: 'Marca IA', unidades: 9, ingresos: 340 }],
+        porCategoria: [{ categoria: 'Categoría IA', unidades: 9, ingresos: 340 }],
+      });
+    });
+
     it('argumentos inválidos vuelven al modelo como error, sin romper', async () => {
       expect(await run('resumen_ventas', { desde: '27-11-2026', hasta: null })).toEqual({
         error: 'desde debe tener el formato YYYY-MM-DD',
