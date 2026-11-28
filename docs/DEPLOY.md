@@ -30,7 +30,7 @@ Fuentes: [Render: servicios gratuitos](https://render.com/docs/free), [Render: d
 
 ## 2. Render (API)
 
-1. En https://dashboard.render.com → **New → Blueprint** → conecta el repo `cabanita2390/syroxtech-admin-panel` (rama `main`). Render lee `render.yaml`.
+1. En https://dashboard.render.com → **New → Blueprint** → conecta el repo `cabanita2390/syroxtech-admin-panel` (rama `main`). Render lee `render.yaml`. Si la opción Blueprint no aparece en el menú, entra directo a https://dashboard.render.com/select-repo?type=blueprint.
 2. Te va a pedir los valores marcados como secretos:
    - `DATABASE_URL`: la URL **pooled** de Neon.
    - `DATABASE_URL_UNPOOLED`: la URL **directa** de Neon.
@@ -65,7 +65,7 @@ Las `NEXT_PUBLIC_*` se incrustan al compilar: si las cambias, vuelve a desplegar
 
 - [ ] Abre `https://<tu-servicio>.onrender.com/api/health` unos 2 minutos antes, para despertar el API.
 - [ ] Entra a la web, genera una venta y revisa que aparezca en Ventas y en el Inicio.
-- [ ] Pega el link de la demo en la sección "Demo" del README.
+- [x] Link de la demo en la sección "Demo" del README (web: https://syroxtech-admin-panel.vercel.app).
 
 ## Problemas frecuentes
 

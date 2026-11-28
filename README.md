@@ -4,7 +4,13 @@ Panel de administración **reutilizable para cualquier e-commerce**: categorías
 
 La idea central: **agregar un CRUD nuevo es declarar configuración, no copiar pantallas**. Tablas, formularios y modales son componentes genéricos que cada recurso configura (Marcas es el ejemplo: su CRUD completo es una sola declaración).
 
-**Demo:** _(link pendiente: se publica en Vercel + Render + Neon, ver [docs/DEPLOY.md](docs/DEPLOY.md))_ · Usuario `admin@admin.com` / `Admin123!`
+## Demo
+
+- **Panel web:** https://syroxtech-admin-panel.vercel.app
+- **Credenciales de demo:** `admin@admin.com` / `Admin123!`
+- **API (Swagger):** https://syroxtech-admin-api.onrender.com/docs
+
+> El API corre en el plan gratuito de Render, que lo apaga tras 15 minutos sin uso. El primer acceso puede tardar hasta ~1 minuto: la web lo indica con "Despertando el servidor…" y se recarga sola cuando responde. Despliegue: Vercel + Render + Neon, ver [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ![Inicio](docs/screenshots/inicio.png)
 
