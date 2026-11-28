@@ -32,6 +32,7 @@ La idea central: **agregar un CRUD nuevo es declarar configuración, no copiar p
 - **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales; ventas recientes (con enlace a su detalle) y productos más vendidos.
 - **Categorías** (jerárquicas, con padre y posición), **Marcas** y **Productos**: CRUD completo. Eliminar algo en uso se bloquea con un mensaje claro (409).
 - **Ventas**: listado real y **"Generar Venta"** con varios ítems. El total lo calcula el servidor y el precio queda congelado en cada ítem. Incluye un detalle de solo lectura.
+- **Asistente de IA** para el dueño de la tienda: responde con los datos reales (ventas, productos, clientes) y **propone** productos o ventas que el usuario revisa y confirma. Ver [Asistente de IA](#asistente-de-ia).
 - En todas las tablas: búsqueda, orden y paginación **del lado del servidor**, con el estado en la URL.
 - Marca blanca (nombre, locale y moneda por variables de entorno), modo oscuro, sidebar que se expande al pasar el mouse y aviso de cookies con página `/privacidad`.
 - Docker Compose completo, Swagger, tests e2e del API (Vitest + Supertest) y del panel (Playwright), y CI en GitHub Actions.
@@ -243,6 +244,42 @@ flowchart LR
 4. `features/brands/brands-page.tsx`: esquema Zod, columnas y campos, pasados a `<ResourceCrudPage … />`. Es todo el CRUD: tabla con búsqueda, orden y paginación, modal de crear y editar, confirmación de borrado y toasts.
 5. `app/(panel)/marcas/page.tsx`, que renderiza la página.
 6. Una entrada en `src/config/navigation.ts`: aparece en el menú y en los breadcrumbs.
+
+## Asistente de IA
+
+Botón **"Asistente"** en la barra superior: abre un panel lateral donde el dueño pregunta en lenguaje natural ("¿Cómo voy este mes comparado con el anterior?", "¿Qué producto debería promocionar?", "¿Quiénes son mis mejores clientes?") o pide acciones ("Crea un producto…", "Registra una venta para…").
+
+```
+Panel (Sheet) ──▶ BFF Next ──▶ POST /api/assistant/chat ──▶ AssistantService ──▶ LlmProvider (OpenAI)
+                                                                 │                    │ function calling
+                                                                 ▼                    ▼
+                                                     AssistantToolsService ◀── el modelo elige herramientas
+                                                                 │
+                                       DashboardService · ProductsService · BrandsService · CategoriesService
+                                                                 │
+                                                             PostgreSQL
+```
+
+- **Herramientas de lectura** (`resumen_ventas`, `productos_mas_vendidos`, `productos_con_pocas_ventas`, `comparar_periodos`, `mejores_clientes`, `buscar_productos`, `listar_marcas_y_categorias`). Reutilizan los servicios del API, con las mismas reglas que el dashboard: las canceladas no cuentan y los ingresos solo suman ventas pagadas.
+- **Herramientas de acción** (`proponer_producto`, `proponer_venta`). Validan con los mismos DTOs de `POST /products` y `POST /sales` y devuelven una **propuesta**: no escriben en la base. El panel la muestra en una tarjeta con "Revisar y confirmar", que abre **el formulario de siempre prellenado**. La creación real ocurre solo cuando el usuario confirma, por los endpoints existentes y con todas sus validaciones.
+- **Proveedor intercambiable**: la interfaz `LlmProvider` aísla a OpenAI. Hoy usa la Responses API con **`gpt-6-luna`**, el modelo más económico con function calling (US$0.10 / US$0.50 por millón de tokens de entrada y de salida), con `store: false` y razonamiento `low`. Cambiar de proveedor es implementar esa interfaz. Los tests usan un proveedor simulado.
+- **Límites** (la demo es pública): 20 mensajes por usuario y por día y 5 por minuto (configurables), tope de tokens de salida, historial recortado a 10 turnos, hasta 5 vueltas de herramientas y timeout. Un fallo del proveedor no consume el cupo.
+- **Costo medido**: unos 2.500 a 4.500 tokens de entrada y ~150 de salida por mensaje, es decir unos **US$0.0004**: con US$4 alcanzan unos 10.000 mensajes.
+- **Sin clave** (`OPENAI_API_KEY` vacía, como en el CI): el asistente responde "no disponible" y el resto del panel funciona igual.
+- Las fechas de los períodos se interpretan en UTC.
+
+**Por qué function calling y no texto a SQL**:
+
+- El modelo no escribe consultas: elige entre herramientas que nosotros definimos y probamos.
+- Los números salen de la base, no del modelo, así que no inventa cifras. El modelo solo redacta.
+- No hay riesgo de que una consulta generada lea o modifique de más (inyección, `DELETE`), y cada herramienta tiene tests.
+
+**Por qué las acciones necesitan aprobación humana** (_human-in-the-loop_):
+
+- La IA puede equivocarse con un precio o con un producto. Crear una venta o un producto tiene consecuencias reales.
+- El usuario ve el formulario prellenado, corrige lo que haga falta y decide. Así quedan la seguridad, el control y la trazabilidad, y se reutilizan las mismas validaciones de siempre.
+
+**Mejoras futuras del asistente**: respuestas en streaming, conversaciones guardadas, límites en Redis o en la base (hoy en memoria, suficiente para una instancia), zona horaria por tienda y más herramientas (por ejemplo, cambiar el estado de una orden, también con aprobación).
 
 ## Decisiones técnicas
 

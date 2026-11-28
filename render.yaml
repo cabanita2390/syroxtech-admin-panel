@@ -41,6 +41,17 @@ services:
         sync: false
       - key: SEED_ADMIN_NAME
         value: Administrador
+      # Asistente de IA: la clave se pone en el dashboard de Render (nunca en el repo).
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: APP_NAME
+        value: Tennis Star
+      - key: ASSISTANT_MODEL
+        value: gpt-6-luna
+      - key: ASSISTANT_DAILY_LIMIT
+        value: '20'
+      - key: ASSISTANT_PER_MINUTE_LIMIT
+        value: '5'
       # Datos de ejemplo en el primer deploy (solo si la base está vacía; nunca borra).
       - key: SEED_ON_DEPLOY
         value: 'true'
