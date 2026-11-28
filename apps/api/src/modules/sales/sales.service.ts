@@ -42,7 +42,8 @@ const LIST_SPEC: ListSpec<Prisma.SaleOrderByWithRelationInput> = {
   tieBreaker: { id: 'asc' },
 };
 
-const orderNumber = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase();
+/** N.º de orden visible: los primeros 8 hex del UUID en mayúsculas. */
+export const orderNumber = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase();
 
 function toBaseDto(sale: SaleListRow | SaleDetailRow): SaleDto {
   return {

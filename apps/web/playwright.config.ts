@@ -82,6 +82,8 @@ export default defineConfig({
         JWT_EXPIRES_IN: '1h',
         SEED_ADMIN_EMAIL: 'admin@admin.com',
         SEED_ADMIN_PASSWORD: 'Admin123!',
+        // Nunca un proveedor de IA real en los e2e (aunque apps/api/.env tenga clave).
+        OPENAI_API_KEY: '',
       },
       reuseExistingServer: false,
       timeout: 120_000,

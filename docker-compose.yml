@@ -58,6 +58,10 @@ services:
       # Solo para uso local: en un despliegue real se define un secreto propio.
       JWT_SECRET: ${JWT_SECRET:-local-compose-secret-change-me-in-production-0123456789}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      # Asistente de IA: opcional. Sin clave responde "no disponible" y el resto funciona igual.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Mismo valor que NEXT_PUBLIC_APP_NAME de la web: una sola variable, no se desincronizan.
+      STORE_NAME: ${NEXT_PUBLIC_APP_NAME:-Tennis Star}
     ports:
       - '${API_PORT:-3001}:3001'
 
