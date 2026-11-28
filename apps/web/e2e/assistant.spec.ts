@@ -15,6 +15,7 @@ test.describe('Asistente de IA', () => {
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await page.getByRole('link', { name: 'Ventas' }).first().click();
-    await expect(page.getByRole('heading', { name: 'Ventas' })).toBeVisible();
+    await expect(page).toHaveURL(/\/ventas/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Ventas' })).toBeVisible();
   });
 });
