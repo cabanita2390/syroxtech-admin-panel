@@ -2,7 +2,7 @@
   "name": "syroxtech-admin",
   "version": "0.1.0",
   "private": true,
-  "description": "Admin panel genérico para e-commerce (prueba técnica SyroxTech)",
+  "description": "Admin panel genérico y reutilizable para e-commerce",
   "workspaces": [
     "apps/*"
   ],
