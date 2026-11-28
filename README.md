@@ -233,19 +233,6 @@ flowchart LR
 | `createResource`                       | Por recurso: endpoints tipados, claves de caché y hooks (`useList`, `useOne`, `useCreate`, `useUpdate`, `useRemove`) con toasts e invalidación de caché.                                                      |
 | `ResourceCrudPage`                     | Tabla, modal de crear/editar y confirmación de borrado, armados a partir de una configuración.                                                                                                                |
 
-### Agregar un CRUD nuevo (ejemplo: Marcas)
-
-**API** (`apps/api/src/modules/brands/`)
-
-1. Modelo en `prisma/schema.prisma` y migración: `npm run prisma:migrate -w @admin/api`.
-2. Módulo con DTOs (class-validator + Swagger), un servicio que lista con `paginate(query, LIST_SPEC, …)` (columnas ordenables y búsqueda) y el controller. Se registra en `app.module.ts`.
-
-**Web**
-
-3. `features/brands/api.ts`: tipos y una línea, `createResource<Brand, BrandInput>({ key: 'brands', path: '/brands', label: 'Marca', feminine: true })`.
-4. `features/brands/brands-page.tsx`: esquema Zod, columnas y campos, pasados a `<ResourceCrudPage … />`. Es todo el CRUD: tabla con búsqueda, orden y paginación, modal de crear y editar, confirmación de borrado y toasts.
-5. `app/(panel)/marcas/page.tsx`, que renderiza la página.
-6. Una entrada en `src/config/navigation.ts`: aparece en el menú y en los breadcrumbs.
 
 ## Asistente de IA
 
