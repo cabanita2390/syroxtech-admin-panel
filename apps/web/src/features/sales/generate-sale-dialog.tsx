@@ -18,13 +18,36 @@ interface GenerateSaleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (sale: Sale) => void;
+  /** Valores iniciales (por ejemplo, una propuesta del asistente de IA). */
+  initialValues?: SaleFormValues;
+  /** Nombre y precio de los productos de `initialValues`, para mostrarlos sin buscar. */
+  initialProducts?: { id: string; name: string; price: number }[];
 }
 
 /** "Generar Venta": cliente, ítems dinámicos (productos activos + cantidad) y método de pago. */
-export function GenerateSaleDialog({ open, onOpenChange, onCreated }: GenerateSaleDialogProps) {
+export function GenerateSaleDialog({
+  open,
+  onOpenChange,
+  onCreated,
+  initialValues,
+  initialProducts = [],
+}: GenerateSaleDialogProps) {
   const create = sales.useCreate();
   // Precio de cada producto elegido, solo para el total estimado (el real lo calcula el API).
-  const [prices, setPrices] = useState<Record<string, number>>({});
+  const [prices, setPrices] = useState<Record<string, number>>(() =>
+    Object.fromEntries(initialProducts.map((p) => [p.id, p.price])),
+  );
+  const initialOption = (index: number) => {
+    const product = initialProducts.find((p) => p.id === initialValues?.items[index]?.productId);
+    return product
+      ? {
+          value: product.id,
+          label: product.name,
+          description: formatMoney(product.price),
+          meta: { price: product.price },
+        }
+      : null;
+  };
 
   return (
     <FormDialog
@@ -33,7 +56,7 @@ export function GenerateSaleDialog({ open, onOpenChange, onCreated }: GenerateSa
       title="Generar Venta"
       description="El total final lo calcula el servidor con el precio actual de cada producto."
       schema={saleSchema}
-      defaultValues={emptySale}
+      defaultValues={initialValues ?? emptySale}
       submitLabel="Generar Venta"
       size="lg"
       onSubmit={async (values) => {
@@ -78,6 +101,7 @@ export function GenerateSaleDialog({ open, onOpenChange, onCreated }: GenerateSa
               searchPlaceholder="Buscar producto activo…"
               emptyText="No hay productos activos con ese nombre"
               useOptions={useActiveProductOptions}
+              initialOption={initialOption(index)}
               onSelectOption={(option) =>
                 option.meta &&
                 setPrices((prev) => ({ ...prev, [option.value]: option.meta!.price }))

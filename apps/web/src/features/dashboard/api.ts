@@ -19,6 +19,13 @@ export interface TopProduct {
   revenue: number;
 }
 
+/** Un día (UTC) del período: ventas no canceladas e ingresos (solo pagadas). */
+export interface DailySales {
+  date: string;
+  salesCount: number;
+  revenue: number;
+}
+
 export interface DashboardSummary {
   periodDays: number;
   periodStart: string;
@@ -26,6 +33,7 @@ export interface DashboardSummary {
   allTime: SalesMetrics;
   recentSales: Sale[];
   topProducts: TopProduct[];
+  daily: DailySales[];
 }
 
 /** Días del período que resume la vista de Inicio. */

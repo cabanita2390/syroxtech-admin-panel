@@ -41,6 +41,21 @@ services:
         sync: false
       - key: SEED_ADMIN_NAME
         value: Administrador
+      # Asistente de IA: la clave se pone en el dashboard de Render (nunca en el repo).
+      - key: OPENAI_API_KEY
+        sync: false
+      # Nombre de la tienda para el asistente: debe coincidir con NEXT_PUBLIC_APP_NAME de Vercel.
+      - key: STORE_NAME
+        value: Tennis Star
+      # Zona horaria IANA del negocio ("hoy", días del gráfico y períodos). Cada cliente pone la suya.
+      - key: BUSINESS_TIMEZONE
+        value: America/Mexico_City
+      - key: ASSISTANT_MODEL
+        value: gpt-6-luna
+      - key: ASSISTANT_DAILY_LIMIT
+        value: '20'
+      - key: ASSISTANT_PER_MINUTE_LIMIT
+        value: '5'
       # Datos de ejemplo en el primer deploy (solo si la base está vacía; nunca borra).
       - key: SEED_ON_DEPLOY
         value: 'true'

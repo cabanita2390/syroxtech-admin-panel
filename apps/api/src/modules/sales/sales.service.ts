@@ -6,7 +6,12 @@ import {
 } from '@nestjs/common';
 import type { ListQueryDto } from '../../common/dto/list-query.dto.js';
 import type { Paginated } from '../../common/dto/paginated-response.dto.js';
-import { containsInsensitive, type ListSpec, paginate } from '../../common/pagination/list.js';
+import {
+  buildExportArgs,
+  containsInsensitive,
+  type ListSpec,
+  paginate,
+} from '../../common/pagination/list.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PaymentStatus, ProductStatus, SaleStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -65,7 +70,8 @@ const LIST_SPEC: ListSpec<Prisma.SaleOrderByWithRelationInput> = {
   tieBreaker: { id: 'asc' },
 };
 
-const orderNumber = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase();
+/** N.º de orden visible: los primeros 8 hex del UUID en mayúsculas. */
+export const orderNumber = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase();
 
 function toBaseDto(sale: SaleListRow | SaleDetailRow): SaleDto {
   return {
@@ -110,11 +116,14 @@ function mergeItems(items: SaleItemInputDto[]): Map<string, number> {
 export class SalesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(query: ListQueryDto): Promise<Paginated<SaleDto>> {
+  /** Búsqueda por nombre o email del cliente (común al listado y a la exportación). */
+  private where(query: ListQueryDto): Prisma.SaleWhereInput {
     const search = containsInsensitive(query.search);
-    const where: Prisma.SaleWhereInput = search
-      ? { customer: { OR: [{ name: search }, { email: search }] } }
-      : {};
+    return search ? { customer: { OR: [{ name: search }, { email: search }] } } : {};
+  }
+
+  findAll(query: ListQueryDto): Promise<Paginated<SaleDto>> {
+    const where = this.where(query);
     return paginate(
       query,
       LIST_SPEC,
@@ -164,6 +173,16 @@ export class SalesService {
       });
     });
     return this.findOne(id);
+  }
+
+  /** Todas las ventas que coinciden con la búsqueda, en el orden del listado (para CSV). */
+  async findForExport(query: ListQueryDto): Promise<SaleDto[]> {
+    const sales = await this.prisma.sale.findMany({
+      where: this.where(query),
+      include: listInclude,
+      ...buildExportArgs(query, LIST_SPEC),
+    });
+    return sales.map(toBaseDto);
   }
 
   /** Las últimas ventas (más recientes primero), para el dashboard. */

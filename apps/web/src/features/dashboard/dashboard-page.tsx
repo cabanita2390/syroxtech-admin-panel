@@ -14,6 +14,7 @@ import { getErrorMessage } from '@/lib/api/errors';
 import { formatDateTime, formatMoney, initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type DashboardSummary, useDashboardSummary } from './api';
+import { SalesChart } from './sales-chart';
 
 const plural = (count: number, singular: string, pluralForm: string) =>
   `${count} ${count === 1 ? singular : pluralForm}`;
@@ -71,6 +72,12 @@ export function DashboardPage() {
           value={formatMoney(data?.allTime.revenue ?? 0)}
           hint="Desde la primera venta"
         />
+      </div>
+
+      <div className="mt-6">
+        <Panel title="Ingresos por día">
+          <SalesChart data={data?.daily} loading={loading} />
+        </Panel>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">

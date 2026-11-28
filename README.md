@@ -29,10 +29,12 @@ La idea central: **agregar un CRUD nuevo es declarar configuración, no copiar p
 ## Qué incluye
 
 - **Login** con JWT en cookie httpOnly y rutas protegidas.
-- **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales; ventas recientes (con enlace a su detalle) y productos más vendidos.
+- **Inicio**: ventas, ingresos y ticket promedio de los últimos 30 días y totales, **gráfico de ingresos por día**, ventas recientes (con enlace a su detalle) y productos más vendidos.
 - **Categorías** (jerárquicas, con padre y posición), **Marcas** y **Productos**: CRUD completo. Eliminar algo en uso se bloquea con un mensaje claro (409).
 - **Ventas**: listado real y **"Generar Venta"** con varios ítems. El total lo calcula el servidor y el precio queda congelado en cada ítem. El detalle incluye **Gestionar Orden**: cambio de estado con transiciones validadas, nota opcional e historial (quién y cuándo).
+- **Asistente de IA** para el dueño de la tienda: responde con los datos reales (ventas, productos, clientes) y **propone** productos o ventas que el usuario revisa y confirma. Ver [Asistente de IA](#asistente-de-ia).
 - En todas las tablas: búsqueda, orden y paginación **del lado del servidor**, con el estado en la URL.
+- **Exportar a CSV** desde Ventas y Productos, con la búsqueda, los filtros y el orden actuales (abre bien en Excel).
 - Marca blanca (nombre, locale y moneda por variables de entorno), modo oscuro, sidebar que se expande al pasar el mouse y aviso de cookies con página `/privacidad`.
 - Docker Compose completo, Swagger, tests e2e del API (Vitest + Supertest) y del panel (Playwright), y CI en GitHub Actions.
 
@@ -94,11 +96,11 @@ npm run dev:web                             # http://localhost:3000 (en otra ter
 
 Cada `.env.example` documenta todas las variables que el código lee realmente.
 
-| Archivo                  | Variables principales                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `NEXT_PUBLIC_*`, `COOKIE_SECURE`                                            |
-| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*` |
-| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`           |
+| Archivo                  | Variables principales                                                                                                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env.example` (Compose) | `POSTGRES_*`, puertos, `JWT_SECRET`, `SEED_*`, `BUSINESS_TIMEZONE`, `OPENAI_API_KEY`, `NEXT_PUBLIC_*` (`NEXT_PUBLIC_APP_NAME` también da `STORE_NAME`), `COOKIE_SECURE`                                                          |
+| `apps/api/.env.example`  | `DATABASE_URL` (y `DATABASE_URL_UNPOOLED` con un pooler como Neon), `PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SEED_ADMIN_*`, `STORE_NAME` (igual a `NEXT_PUBLIC_APP_NAME`), `BUSINESS_TIMEZONE`, `OPENAI_API_KEY` y `ASSISTANT_*` |
+| `apps/web/.env.example`  | `API_URL` (solo servidor), `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`, `COOKIE_SECURE`                                                                                                                 |
 
 Las del panel se leen en un solo lugar: `src/config/app.ts` (públicas) y `src/config/server.ts` (solo servidor).
 
@@ -163,8 +165,8 @@ npm run test:e2e
 - CRUD de categorías, con validación y el 409.
 - Generar una venta y verificar el detalle.
 - Inicio.
-- **Salir y volver con "Atrás"** (bug 1 de la prueba manual).
-- **API caído** en el login y en el panel (bug 2).
+- **Salir y volver con "Atrás"** (regresión).
+- **API caído** en el login y en el panel (regresión).
 - Aviso de cookies.
 
 ### CI
@@ -225,6 +227,7 @@ flowchart LR
 | `RowActions`, `StatusBadge`, celdas    | Acciones por fila (ver, editar, eliminar) e insignias por enum (`StatusMap`). Celdas de avatar, miniatura, monto y código.                                                                                    |
 | `Form` + campos                        | Text, Textarea, Number, Money, Select, Combobox (búsqueda remota) y Checkbox. `FieldArray` para ítems dinámicos. Todo con react-hook-form y Zod, y los errores del API (`details[]`) se muestran en su campo. |
 | `FormDialog`                           | Un mismo diálogo para crear y editar: solo cambian el título, los valores iniciales y `onSubmit`.                                                                                                             |
+| `ExportButton`                         | "Exportar CSV" para cualquier listado: recibe el endpoint y el estado de la tabla, y descarga el archivo con el nombre que propone el API.                                                                    |
 | `ConfirmDialog`                        | Confirmación que muestra el error del API (por ejemplo el 409) sin cerrarse.                                                                                                                                  |
 | `DetailDialog`, `InfoCard`, `StatCard` | Detalle de solo lectura con estados de carga y error, bloques etiqueta/valor y tarjetas de métricas.                                                                                                          |
 | `createResource`                       | Por recurso: endpoints tipados, claves de caché y hooks (`useList`, `useOne`, `useCreate`, `useUpdate`, `useRemove`) con toasts e invalidación de caché.                                                      |
@@ -244,13 +247,50 @@ flowchart LR
 5. `app/(panel)/marcas/page.tsx`, que renderiza la página.
 6. Una entrada en `src/config/navigation.ts`: aparece en el menú y en los breadcrumbs.
 
+## Asistente de IA
+
+Botón **"Asistente"** en la barra superior: abre un panel lateral donde el dueño pregunta en lenguaje natural ("¿Cómo voy este mes comparado con el anterior?", "¿Qué producto debería promocionar?", "¿Quiénes son mis mejores clientes?") o pide acciones ("Crea un producto…", "Registra una venta para…").
+
+```
+Panel (Sheet) ──▶ BFF Next ──▶ POST /api/assistant/chat ──▶ AssistantService ──▶ LlmProvider (OpenAI)
+                                                                 │                    │ function calling
+                                                                 ▼                    ▼
+                                                     AssistantToolsService ◀── el modelo elige herramientas
+                                                                 │
+                                       DashboardService · ProductsService · BrandsService · CategoriesService
+                                                                 │
+                                                             PostgreSQL
+```
+
+- **Herramientas de lectura** (`resumen_ventas`, `productos_mas_vendidos`, `productos_con_pocas_ventas`, `comparar_periodos`, `mejores_clientes`, `resumen_clientes`, `resumen_catalogo`, `ventas_por_marca_y_categoria`, `ultimas_ventas`, `buscar_productos`, `listar_marcas_y_categorias`). Reutilizan los servicios del API, con las mismas reglas que el dashboard: las canceladas no cuentan y los ingresos solo suman ventas pagadas. Cubren las preguntas típicas de un dueño: ventas, catálogo, clientes, marcas, categorías y pedidos por estado. Si una pregunta es ambigua ("¿cuántos productos vendo?"), el asistente responde todas las interpretaciones con datos en lugar de decir que no puede.
+- **Herramientas de acción** (`proponer_producto`, `proponer_venta`). Validan con los mismos DTOs de `POST /products` y `POST /sales` y devuelven una **propuesta**: no escriben en la base. El panel la muestra en una tarjeta con "Revisar y confirmar", que abre **el formulario de siempre prellenado**. La creación real ocurre solo cuando el usuario confirma, por los endpoints existentes y con todas sus validaciones.
+- **Proveedor intercambiable**: la interfaz `LlmProvider` aísla a OpenAI. Hoy usa la Responses API con **`gpt-6-luna`**, el modelo más económico con function calling (US$0.10 / US$0.50 por millón de tokens de entrada y de salida), con `store: false` y razonamiento `low`. Cambiar de proveedor es implementar esa interfaz. Los tests usan un proveedor simulado.
+- **Límites** (la demo es pública): 20 mensajes por usuario y por día y 5 por minuto (configurables), tope de tokens de salida, historial recortado a 10 turnos, hasta 5 vueltas de herramientas y timeout. Un fallo del proveedor no consume el cupo.
+- **Costo medido**: unos 2.500 a 4.500 tokens de entrada y ~150 de salida por mensaje, es decir unos **US$0.0004**: unos 2.500 mensajes por dólar.
+- **Marca blanca**: el asistente conoce el nombre de la tienda por `STORE_NAME`, que debe coincidir con `NEXT_PUBLIC_APP_NAME` de la web (en Docker Compose salen de la misma variable). Así nunca dice un nombre distinto del que muestra el panel.
+- **Sin clave** (`OPENAI_API_KEY` vacía, como en el CI): el asistente responde "no disponible" y el resto del panel funciona igual.
+- "Hoy", "este mes" y los demás períodos se interpretan en la zona horaria del negocio (`BUSINESS_TIMEZONE`), igual que el dashboard. El cupo diario de mensajes se reinicia a medianoche UTC.
+
+**Por qué function calling y no texto a SQL**:
+
+- El modelo no escribe consultas: elige entre herramientas que nosotros definimos y probamos.
+- Los números salen de la base, no del modelo, así que no inventa cifras. El modelo solo redacta.
+- No hay riesgo de que una consulta generada lea o modifique de más (inyección, `DELETE`), y cada herramienta tiene tests.
+
+**Por qué las acciones necesitan aprobación humana** (_human-in-the-loop_):
+
+- La IA puede equivocarse con un precio o con un producto. Crear una venta o un producto tiene consecuencias reales.
+- El usuario ve el formulario prellenado, corrige lo que haga falta y decide. Así quedan la seguridad, el control y la trazabilidad, y se reutilizan las mismas validaciones de siempre.
+
+**Mejoras futuras del asistente**: respuestas en streaming, conversaciones guardadas, límites en Redis o en la base (hoy en memoria, suficiente para una instancia) y más herramientas (por ejemplo, cambiar el estado de una orden, también con aprobación).
+
 ## Decisiones técnicas
 
 Cada decisión con su porqué.
 
 **Formato `es-MX` + `MXN` por defecto (configurable).**
 
-- La interfaz está en español y el Figma muestra fechas en español ("18 ago 25") y montos como "$1,299.00". México es uno de los mercados de SyroxTech.
+- La interfaz está en español y el Figma muestra fechas en español ("18 ago 25") y montos como "$1,299.00". México es un mercado objetivo y sirve de valor por defecto.
 - Es configurable: cada cliente (AR, PE, CL, CO) pone su locale y su moneda sin tocar código (`NEXT_PUBLIC_LOCALE`, `NEXT_PUBLIC_CURRENCY`).
 - Todos los montos y fechas pasan por un único módulo de formato con `Intl`.
 
@@ -276,20 +316,20 @@ Cada decisión con su porqué.
 
 **Docker Compose completo (db, migrate, api y web).**
 
-- Quien evalúe levanta todo con un comando, sin instalar Node ni PostgreSQL.
-- Es reproducible y es la base del despliegue: SyroxTech usa Docker y Coolify.
+- Todo el sistema se levanta con un comando, sin instalar Node ni PostgreSQL.
+- Es reproducible y es la base del despliegue en cualquier plataforma de contenedores (por ejemplo, un VPS con Coolify).
 - Las migraciones van en una tarea `migrate` separada, así la imagen del API no carga el CLI de Prisma (unos 200 MB menos).
 - El seed solo siembra una base vacía, así que reiniciar nunca borra datos.
 
 **CI en GitHub Actions.**
 
 - Cada push pasa por formato, lint, tipos, build y las dos suites e2e.
-- Demuestra disciplina de equipo: nada roto llega a `main`.
+- Nada que rompa el build o los tests llega a `main`.
 - Ya dio resultado: detectó un error del seed (ventas "de hoy" con fecha futura cuando corre de madrugada) que en local no aparecía.
 
 **Tests e2e del panel con Playwright.**
 
-- El API ya tenía tests, pero los dos bugs de la prueba manual eran del frontend: volver atrás después del logout, y la caída con el API apagado.
+- El API ya tenía tests, pero los dos errores encontrados en las pruebas manuales eran del frontend: volver atrás después del logout, y la caída con el API apagado.
 - Playwright prueba los flujos como un usuario real contra el build de producción y evita que esos errores vuelvan.
 
 **Modo oscuro.**
@@ -318,8 +358,8 @@ Cada decisión con su porqué.
 
 **Demo desplegada.**
 
-- Los evaluadores pueden probar sin instalar nada, y se puede mostrar desde cualquier equipo.
-- Es la prueba de que el proyecto funciona fuera de "mi máquina".
+- Permite probar el panel sin instalar nada, desde cualquier equipo.
+- Valida que el proyecto funciona fuera del entorno local, con una base y servicios gestionados.
 
 **Hosting de la demo: Vercel (web) + Render (API) + Neon (PostgreSQL), con plan gratuito.**
 
@@ -327,9 +367,9 @@ Cada decisión con su porqué.
 - Riesgo conocido: Render apaga el API tras 15 minutos sin uso y tarda cerca de un minuto en despertar. Se mitiga así:
   - el login lo despierta apenas se abre;
   - el panel muestra "Despertando el servidor…" y se recarga solo cuando responde;
-  - antes de cada demo se abre con anticipación.
+  - para un uso puntual, conviene abrirlo un par de minutos antes.
 - El plan gratuito de Render no permite pre-deploy, así que las migraciones corren en el build.
-- Con los Dockerfiles y el Compose, migrar a un VPS con Coolify (el stack de SyroxTech) es directo.
+- Con los Dockerfiles y el Compose, migrar a un VPS (por ejemplo, con Coolify) es directo.
 
 **Otras decisiones de base**
 
@@ -337,6 +377,9 @@ Cada decisión con su porqué.
 - **El total de la venta lo calcula el servidor**, en una transacción, con el precio vigente, que queda congelado en `SaleItem.unitPrice`. El total que muestra el formulario es solo informativo.
 - **Búsqueda, orden y paginación en el servidor**, con un formato de respuesta común: escala con miles de registros y el `DataTable` es el mismo para todos los recursos.
 - **Eliminar algo en uso se bloquea con un 409 y un mensaje claro**, sin borrados en cascada.
+- **El CSV se genera en el servidor** (`GET /sales/export`, `GET /products/export`), no en el navegador. El navegador solo tiene la página visible; el servidor exporta _todas_ las filas que coinciden, reutilizando el mismo filtro y la misma lista blanca de orden que el listado (una sola fuente de verdad). Tiene un tope de 10.000 filas. El archivo va en UTF-8 con BOM para que Excel muestre bien los acentos, y los textos que empiezan con `=`, `+`, `-` o `@` se neutralizan para evitar la inyección de fórmulas. Se descartó generar `.xlsx`: suma una dependencia pesada y el CSV ya abre en Excel.
+- **Los días se cuentan en la zona horaria del negocio** (`BUSINESS_TIMEZONE`, por defecto `America/Mexico_City`, coherente con `es-MX`/`MXN`). Las fechas se guardan en UTC, pero una venta a las 11:30 p. m. en Bogotá es de ese día aunque en UTC ya sea el siguiente. "Hoy", los "últimos 30 días" (30 días de calendario, hoy incluido), los días del gráfico y los períodos del asistente ("este mes", "ayer") salen de un único helper (`BusinessCalendar`), así no hay dos lógicas que se contradigan. Cada cliente (MX, CO, PE, CL, AR) pone su zona sin tocar código.
+- **El gráfico de Inicio usa los mismos filtros que las tarjetas** (sin canceladas e ingresos solo de ventas pagadas), así que la suma de las barras coincide exactamente con "Ingresos". Los días sin ventas van en 0. Son barras y no una curva porque una curva suavizada inventa valores entre días con pocas ventas. Usa el componente de gráficos de shadcn (Recharts) y toma los colores de variables CSS, así que respeta el modo oscuro.
 - **Unicidad de las marcas sin distinguir mayúsculas**, validada en el servicio y garantizada por un índice único sobre `lower(name)`, que cubre las escrituras simultáneas.
 
 ## Mejoras futuras
@@ -346,4 +389,4 @@ Cada decisión con su porqué.
 - **Gestionar Orden** ampliado: pagos y reembolsos, datos de envío y notificar al cliente por email al cambiar el estado.
 - **Roles y permisos**, varios usuarios y recuperación de contraseña.
 - **i18n** de la interfaz (los textos ya están centralizados por módulo) y CRUD de clientes.
-- Filtros avanzados, importación por CSV y exportación de reportes.
+- Filtros avanzados, importación por CSV y reportes programados.

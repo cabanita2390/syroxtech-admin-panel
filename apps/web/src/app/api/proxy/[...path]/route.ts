@@ -39,9 +39,16 @@ async function forward(request: NextRequest, ctx: RouteContext<'/api/proxy/[...p
     );
   }
 
+  const headers = new Headers({
+    'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json',
+  });
+  // Descargas (CSV): conserva el nombre de archivo que propone el API.
+  const disposition = upstream.headers.get('Content-Disposition');
+  if (disposition) headers.set('Content-Disposition', disposition);
+
   const response = new NextResponse(upstream.status === 204 ? null : upstream.body, {
     status: upstream.status,
-    headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
+    headers,
   });
   if (upstream.status === 401) clearSessionCookie(response);
   return response;
