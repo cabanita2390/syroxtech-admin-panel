@@ -37,7 +37,7 @@ export async function createTestContext(): Promise<TestContext> {
 /** Vacía todas las tablas y crea el usuario admin de los tests. */
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE sale_items, sales, customers, products, categories, brands, users RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE sale_status_changes, sale_items, sales, customers, products, categories, brands, users RESTART IDENTITY CASCADE',
   );
   await prisma.user.create({
     data: {

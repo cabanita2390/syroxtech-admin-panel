@@ -1,11 +1,23 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { ListQueryDto } from '../../common/dto/list-query.dto.js';
 import type { Paginated } from '../../common/dto/paginated-response.dto.js';
 import { containsInsensitive, type ListSpec, paginate } from '../../common/pagination/list.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PaymentStatus, ProductStatus, SaleStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { CreateSaleDto, SaleDetailDto, SaleDto, SaleItemInputDto } from './dto/sale.dto.js';
+import type {
+  CreateSaleDto,
+  SaleDetailDto,
+  SaleDto,
+  SaleItemInputDto,
+  UpdateSaleStatusDto,
+} from './dto/sale.dto.js';
+import { canTransition, SALE_STATUS_LABEL, SALE_TRANSITIONS } from './sale-status.js';
 
 const listInclude = {
   customer: { select: { id: true, name: true, email: true } },
@@ -22,6 +34,17 @@ const detailInclude = {
       unitPrice: true,
       product: { select: { name: true } },
     },
+  },
+  statusChanges: {
+    select: {
+      id: true,
+      fromStatus: true,
+      toStatus: true,
+      note: true,
+      createdAt: true,
+      user: { select: { id: true, name: true } },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.SaleInclude;
 
@@ -69,6 +92,8 @@ function toDetailDto(sale: SaleDetailRow): SaleDetailDto {
       unitPrice: item.unitPrice.toNumber(),
       subtotal: item.unitPrice.mul(item.quantity).toNumber(),
     })),
+    history: sale.statusChanges,
+    allowedTransitions: [...SALE_TRANSITIONS[sale.status]],
   };
 }
 
@@ -100,6 +125,45 @@ export class SalesService {
         ]),
       toBaseDto,
     );
+  }
+
+  /**
+   * "Gestionar Orden": cambia el estado si la transición es válida y registra el cambio
+   * (estado anterior y nuevo, nota, usuario y fecha) en la misma transacción. El update
+   * es condicional al estado leído: si otro usuario lo cambió entre medio, responde 409
+   * en lugar de pisar su cambio.
+   */
+  async updateStatus(id: string, dto: UpdateSaleStatusDto, userId: string): Promise<SaleDetailDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const sale = await tx.sale.findUnique({ where: { id }, select: { status: true } });
+      if (!sale) throw new NotFoundException('Venta no encontrada');
+      if (!canTransition(sale.status, dto.status)) {
+        throw new ConflictException(
+          sale.status === dto.status
+            ? `La venta ya está en "${SALE_STATUS_LABEL[dto.status]}"`
+            : `No se puede pasar una venta de "${SALE_STATUS_LABEL[sale.status]}" a "${SALE_STATUS_LABEL[dto.status]}"`,
+        );
+      }
+      const { count } = await tx.sale.updateMany({
+        where: { id, status: sale.status },
+        data: { status: dto.status },
+      });
+      if (count === 0) {
+        throw new ConflictException(
+          'La venta cambió mientras la editabas. Recarga e intenta de nuevo.',
+        );
+      }
+      await tx.saleStatusChange.create({
+        data: {
+          saleId: id,
+          fromStatus: sale.status,
+          toStatus: dto.status,
+          note: dto.note ?? null,
+          userId,
+        },
+      });
+    });
+    return this.findOne(id);
   }
 
   /** Las últimas ventas (más recientes primero), para el dashboard. */
