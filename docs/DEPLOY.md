@@ -37,6 +37,7 @@ Fuentes: [Render: servicios gratuitos](https://render.com/docs/free), [Render: d
    - `SEED_ADMIN_PASSWORD`: la contraseña del admin de la demo (por ejemplo `Admin123!`, la que figura en el README).
    - `OPENAI_API_KEY`: la clave de OpenAI para el asistente de IA. Es opcional: sin ella el asistente muestra "no disponible" y el resto funciona igual. Se pega solo aquí, nunca en el repo.
    - `JWT_SECRET` se genera solo.
+   - `STORE_NAME` viene con `Tennis Star`: es el nombre de la tienda que usa el asistente. **Debe coincidir con `NEXT_PUBLIC_APP_NAME` de Vercel** (paso 3); si cambias uno, cambia el otro.
 3. **Apply**. El build hace `npm ci`, compila el API, aplica las migraciones en Neon y, como la base está vacía, carga los datos de ejemplo (`SEED_ON_DEPLOY=true`). Los siguientes deploys no borran nada: el seed solo siembra una base vacía.
 4. Cuando quede **Live**, prueba `https://<tu-servicio>.onrender.com/api/health`: debe responder `{"status":"ok","database":"up"}`. Swagger queda en `/docs`.
 5. Anota la URL base del API: `https://<tu-servicio>.onrender.com/api`.
@@ -52,7 +53,7 @@ Si el repo es privado, Render pide autorizar su GitHub App con acceso a ese repo
    | Variable | Valor |
    | --- | --- |
    | `API_URL` | `https://<tu-servicio>.onrender.com/api` |
-   | `NEXT_PUBLIC_APP_NAME` | `Tennis Star` |
+   | `NEXT_PUBLIC_APP_NAME` | `Tennis Star` (igual a `STORE_NAME` en Render) |
    | `NEXT_PUBLIC_LOCALE` | `es-MX` |
    | `NEXT_PUBLIC_CURRENCY` | `MXN` |
 
